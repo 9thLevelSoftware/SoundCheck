@@ -52,8 +52,29 @@ const dataRetentionService = new DataRetentionService();
 const auditService = new AuditService();
 
 // Rate limiting for auth endpoints
-const authRateLimit = rateLimit(15 * 60 * 1000, 5); // 5 requests per 15 minutes
-const generalRateLimit = rateLimit(15 * 60 * 1000, 30); // 30 requests per 15 minutes
+// Per IP, so high enough for a crowd signing in on one venue's Wi-Fi. Password
+// guessing is held back per account in loginAccountLimit.
+const registerRateLimit = rateLimit(15 * 60 * 1000, 20);
+const loginRateLimit = rateLimit(15 * 60 * 1000, 60);
+
+const loginAccountLimit = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const email = String(req.body.email).trim().toLowerCase();
+  const subject = crypto.createHash('sha256').update(email).digest('hex');
+  const { allowed } = await consumeScopedLimit('login-account', subject, 15 * 60 * 1000, 10);
+  if (!allowed) {
+    res.status(429).json({
+      success: false,
+      error: 'Too many sign-in attempts for this account. Try again in 15 minutes.',
+    });
+    return;
+  }
+  next();
+};
+const generalRateLimit = rateLimit(15 * 60 * 1000, 120);
 
 // Signup username checks. Own bucket so they cannot lock out login.
 // 30/15m covers a debounced typing burst without opening a high-volume oracle.
@@ -119,12 +140,18 @@ const canonicalizeAuthErrors = (_req: Request, res: Response, next: NextFunction
 // Public routes (no authentication required)
 router.post(
   '/register',
-  authRateLimit,
+  registerRateLimit,
   validate(createUserSchema),
   limitSignupMail,
   userController.register
 );
-router.post('/login', authRateLimit, validate(loginUserSchema), userController.login);
+router.post(
+  '/login',
+  loginRateLimit,
+  validate(loginUserSchema),
+  loginAccountLimit,
+  userController.login
+);
 
 // Protected routes (authentication required) - MUST come before /:username
 router.get('/me', authenticateToken, userController.getProfile);

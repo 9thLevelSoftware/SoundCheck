@@ -1,4 +1,5 @@
 import Database from '../config/database';
+import { NotFoundError } from '../utils/errors';
 import { Band } from '../types';
 
 export interface WishlistItem {
@@ -46,7 +47,7 @@ export class WishlistService {
     `;
     const bandResult = await this.db.query(bandCheckQuery, [bandId]);
     if (bandResult.rows.length === 0) {
-      throw new Error('Band not found');
+      throw new NotFoundError('Band not found');
     }
 
     // Create wishlist entry

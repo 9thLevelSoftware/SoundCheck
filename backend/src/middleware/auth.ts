@@ -315,6 +315,25 @@ function sendRateLimitExceeded(res: Response): void {
   res.status(429).json(response);
 }
 
+/**
+ * Who a request counts against: the signed-in user, else the client IP.
+ * A crowd on one venue's Wi-Fi or one carrier's NAT shares an IP, so counting
+ * signed-in traffic by IP would lock out a whole room. The signature is checked
+ * here because these limiters run before authenticateToken; a forged or expired
+ * token falls back to the IP.
+ */
+function rateLimitSubject(req: Request, clientIP: string): string {
+  if (req.user?.id) return `user:${req.user.id}`;
+  try {
+    const token = AuthUtils.extractTokenFromHeader(req.headers?.authorization);
+    const userId = token ? AuthUtils.verifyToken(token)?.userId : undefined;
+    if (userId) return `user:${userId}`;
+  } catch {
+    // Not a usable token
+  }
+  return clientIP;
+}
+
 let nextRateLimitBucket = 0;
 
 const createRateLimiter = (windowMs: number, maxRequests: number, bucket?: string) => {
@@ -324,8 +343,9 @@ const createRateLimiter = (windowMs: number, maxRequests: number, bucket?: strin
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const clientIP = req.ip || req.socket.remoteAddress || 'unknown';
-    const memoryKey = `${resolvedBucket}:${clientIP}`;
-    const redisKey = `rate_limit:${resolvedBucket}:${clientIP}`;
+    const subject = rateLimitSubject(req, clientIP);
+    const memoryKey = `${resolvedBucket}:${subject}`;
+    const redisKey = `rate_limit:${resolvedBucket}:${subject}`;
     const requestPath = requestPathForRateLimit(req);
     const isCritical = isCriticalEndpoint(requestPath) || isCriticalEndpoint(req.path);
 
@@ -460,7 +480,7 @@ export const addJitter = (minMs: number = 50, maxMs: number = 150) => {
     // Store original end function
     const originalEnd = res.end.bind(res);
 
-    // Override end to add delay before sending response
+    // json() and send() both finish through end(), so delaying it covers them
     res.end = function (_chunk?: any, _encoding?: any, _cb?: any): Response {
       const args = arguments;
 
@@ -470,23 +490,6 @@ export const addJitter = (minMs: number = 50, maxMs: number = 150) => {
 
       return res;
     } as any;
-
-    // Also wrap json/send for cases where end isn't called directly
-    const originalJson = res.json.bind(res);
-    res.json = function (body: any): Response {
-      setTimeout(() => {
-        originalJson(body);
-      }, delay);
-      return res;
-    };
-
-    const originalSend = res.send.bind(res);
-    res.send = function (body: any): Response {
-      setTimeout(() => {
-        originalSend(body);
-      }, delay);
-      return res;
-    };
 
     next();
   };

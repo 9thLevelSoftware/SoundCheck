@@ -393,10 +393,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ),
                               const SizedBox(width: 24),
                             ],
-                            _SocialLoginButton(
-                              icon: Icons.g_mobiledata, // Google icon
-                              onTap: _isLoading ? null : _handleGoogleSignIn,
-                            ),
+                            if (!Platform.isIOS || googleIosClientId.isNotEmpty)
+                              _SocialLoginButton(
+                                icon: Icons.g_mobiledata, // Google icon
+                                onTap: _isLoading ? null : _handleGoogleSignIn,
+                              ),
                           ],
                         ),
 

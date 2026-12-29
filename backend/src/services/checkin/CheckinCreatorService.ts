@@ -16,12 +16,13 @@ import { EventService } from '../EventService';
 import { FeedService } from '../FeedService';
 import { badgeEvalQueue } from '../../jobs/badgeQueue';
 import { QueueContracts } from '../../jobs/queueContracts';
-import { cache, CacheKeys } from '../../utils/cache';
+import { cache, CacheKeys, incrementCacheVersion } from '../../utils/cache';
 import { getRedis } from '../../utils/redisRateLimiter';
 import { notificationBatchService } from '../NotificationBatchService';
 import { Checkin, CreateEventCheckinRequest, CreateManualCheckinRequest } from './types';
 import logger from '../../utils/logger';
-import { clientStatusError } from '../../utils/errors';
+import { BadRequestError, clientStatusError } from '../../utils/errors';
+import { venueClock } from '../../utils/eventDates';
 
 // Venue type radius mapping for location verification
 const VENUE_TYPE_RADIUS_KM: Record<string, number> = {
@@ -49,6 +50,10 @@ function calendarDayOffset(eventDateStr: string, todayStr: string): number {
   if (eventDay === null || today === null) return Number.NaN;
   return Math.round((today - eventDay) / 86_400_000);
 }
+
+// Listings often have no times; the last set still runs past midnight.
+const UNTIMED_SHOW_CUTOFF_MINUTES = 3 * 60;
+
 const FEED_INVALIDATION_CONCURRENCY = 10;
 
 async function runWithConcurrency<T>(
@@ -92,6 +97,7 @@ export class CheckinCreatorService {
   async createEventCheckin(data: CreateEventCheckinRequest): Promise<Checkin> {
     const { userId, eventId, locationLat, locationLon, comment, rating, vibeTagIds } = data;
     const client = await this.db.getClient();
+    let released = false;
 
     try {
       await client.query('BEGIN');
@@ -114,7 +120,7 @@ export class CheckinCreatorService {
 
       // Validate time window using venue timezone
       if (!this.isWithinTimeWindow(event)) {
-        throw new Error('Check-in is not within the event time window');
+        throw new BadRequestError('Check-in is only open around the time of the show');
       }
 
       // Non-blocking location verification
@@ -157,8 +163,8 @@ export class CheckinCreatorService {
           headlinerBandId,
           isVerified,
           comment || null,
-          locationLat || null,
-          locationLon || null,
+          locationLat ?? null,
+          locationLon ?? null,
           event.event_date,
           rating ?? 0,
         ]);
@@ -178,6 +184,10 @@ export class CheckinCreatorService {
       }
 
       await client.query('COMMIT');
+      // Everything below uses the pool. Holding this client meanwhile would let
+      // a burst of check-ins deadlock on an exhausted pool.
+      released = true;
+      client.release();
 
       // Promote user-created events if organic verification threshold met
       // Fire-and-forget: outside transaction
@@ -237,7 +247,7 @@ export class CheckinCreatorService {
       );
 
       // Fire-and-forget: invalidate recommendation cache (new check-in changes genre affinity + excludes event)
-      cache.del(CacheKeys.recommendations(userId)).catch((err) =>
+      incrementCacheVersion(CacheKeys.recommendations(userId)).catch((err) =>
         logger.debug('Warning: recommendations cache invalidation failed', {
           error: err instanceof Error ? err.message : String(err),
         })
@@ -266,14 +276,14 @@ export class CheckinCreatorService {
       // Return full check-in with details
       return this.getCheckinByIdFn(checkinId, userId);
     } catch (error) {
-      await client.query('ROLLBACK');
+      if (!released) await client.query('ROLLBACK').catch(() => undefined);
       logger.error('Create event check-in error', {
         error: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : undefined,
       });
       throw error;
     } finally {
-      client.release();
+      if (!released) client.release();
     }
   }
 
@@ -341,8 +351,8 @@ export class CheckinCreatorService {
           isVerified,
           comment || null,
           rating ?? 0,
-          locationLat || null,
-          locationLon || null,
+          locationLat ?? null,
+          locationLon ?? null,
         ]);
       } catch (error: any) {
         if (error.code === '23505') {
@@ -404,7 +414,7 @@ export class CheckinCreatorService {
         })
       );
 
-      cache.del(CacheKeys.recommendations(userId)).catch((err) =>
+      incrementCacheVersion(CacheKeys.recommendations(userId)).catch((err) =>
         logger.debug('Warning: recommendations cache invalidation failed', {
           error: err instanceof Error ? err.message : String(err),
         })
@@ -417,7 +427,7 @@ export class CheckinCreatorService {
             checkinId,
             userId,
             null, // no eventId
-            `${band.name} at ${venue.name}`, // descriptive label for notifications
+            band.name, // stands in for the event name in notifications
             venueId,
             result.rows[0].created_at,
             followerIds
@@ -450,6 +460,7 @@ export class CheckinCreatorService {
     const client = await this.db.getClient();
     let venueId: string | null;
     let bandIds: string[];
+    let committed = false;
     try {
       await client.query('BEGIN');
 
@@ -460,7 +471,7 @@ export class CheckinCreatorService {
       bandIds = bandRatingsResult.rows.map((r: any) => r.band_id);
 
       const del = await client.query(
-        'DELETE FROM checkins WHERE id = $1 AND user_id = $2 RETURNING venue_id',
+        'DELETE FROM checkins WHERE id = $1 AND user_id = $2 RETURNING venue_id, event_id',
         [checkinId, userId]
       );
 
@@ -468,7 +479,6 @@ export class CheckinCreatorService {
         const exists = await client.query('SELECT user_id FROM checkins WHERE id = $1', [
           checkinId,
         ]);
-        await client.query('ROLLBACK');
         if (exists.rows.length === 0) {
           throw clientStatusError(404, 'Check-in not found');
         }
@@ -476,7 +486,25 @@ export class CheckinCreatorService {
       }
 
       venueId = del.rows[0].venue_id ?? null;
+      const eventId: string | null = del.rows[0].event_id ?? null;
       await client.query('COMMIT');
+      committed = true;
+
+      // Fire-and-forget: a deleted check-in must leave cached feeds too
+      this.db
+        .query('SELECT follower_id FROM user_followers WHERE following_id = $1', [userId])
+        .then((r) =>
+          this.invalidateFeedCachesForCheckin(
+            userId,
+            eventId,
+            r.rows.map((row: any) => row.follower_id as string)
+          )
+        )
+        .catch((err) =>
+          logger.debug('Warning: feed cache invalidation failed', {
+            error: err instanceof Error ? err.message : String(err),
+          })
+        );
 
       // Fire-and-forget: invalidate concert cred stats cache
       cache.del(`stats:concert-cred:${userId}`).catch((err) =>
@@ -486,7 +514,7 @@ export class CheckinCreatorService {
       );
 
       // Fire-and-forget: invalidate recommendation cache (deleted check-in changes genre affinity)
-      cache.del(CacheKeys.recommendations(userId)).catch((err) =>
+      incrementCacheVersion(CacheKeys.recommendations(userId)).catch((err) =>
         logger.debug('Warning: recommendations cache invalidation failed', {
           error: err instanceof Error ? err.message : String(err),
         })
@@ -510,6 +538,7 @@ export class CheckinCreatorService {
         );
       }
     } catch (error) {
+      if (!committed) await client.query('ROLLBACK').catch(() => undefined);
       logger.error('Delete check-in error', {
         error: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : undefined,
@@ -572,13 +601,13 @@ export class CheckinCreatorService {
 
   /**
    * Check if current time is within the event's check-in window.
-   * Uses venue timezone when available for correct local-time comparison.
+   * Uses the venue's clock: its timezone, or an estimate from its longitude.
    *
    * Window logic:
    *   start: doors_time or (start_time - 2h) or 16:00 (default)
    *   end: (end_time + 1h buffer) or (start_time + 6h), which may fall after midnight
    *
-   * If no times at all: allow all day on event_date only.
+   * If no times at all: all day on event_date, until 3am the next morning.
    */
   private isWithinTimeWindow(event: any): boolean {
     try {
@@ -591,39 +620,20 @@ export class CheckinCreatorService {
           ? eventDate.substring(0, 10)
           : new Date(eventDate).toISOString().substring(0, 10);
 
-      const timezone = event.timezone;
-
-      // Get "now" in the venue's timezone (or UTC if no timezone)
-      let nowLocal: Date;
-      let todayStr: string;
-
-      if (timezone) {
-        try {
-          const nowInTz = new Date().toLocaleString('en-US', { timeZone: timezone });
-          nowLocal = new Date(nowInTz);
-          // Get today's date string in venue timezone
-          const parts = new Date().toLocaleDateString('en-CA', { timeZone: timezone }).split('-');
-          todayStr = parts.join('-');
-        } catch {
-          // Invalid timezone -- fall back to UTC
-          nowLocal = new Date();
-          todayStr = nowLocal.toISOString().substring(0, 10);
-        }
-      } else {
-        nowLocal = new Date();
-        todayStr = nowLocal.toISOString().substring(0, 10);
-      }
+      const { date: todayStr, minutes: clockMinutes } = venueClock(
+        event.timezone,
+        event.venue_lon === null || event.venue_lon === undefined ? null : Number(event.venue_lon)
+      );
 
       const doorsTime = event.doors_time;
       const startTime = event.start_time;
       const endTime = event.end_time;
 
-      // No clock times: the event's calendar date is the whole window.
+      const dayOffset = calendarDayOffset(eventDateStr, todayStr);
       if (!doorsTime && !startTime && !endTime) {
-        return todayStr === eventDateStr;
+        return dayOffset === 0 || (dayOffset === 1 && clockMinutes < UNTIMED_SHOW_CUTOFF_MINUTES);
       }
 
-      const dayOffset = calendarDayOffset(eventDateStr, todayStr);
       if (dayOffset !== 0 && dayOffset !== 1) return false;
 
       // Parse time helper: converts "HH:MM:SS" or "HH:MM" to minutes since midnight
@@ -633,7 +643,7 @@ export class CheckinCreatorService {
       };
 
       // Minutes since the event-date midnight, so 01:00 the next morning is 1500.
-      const nowMinutes = nowLocal.getHours() * 60 + nowLocal.getMinutes() + dayOffset * 24 * 60;
+      const nowMinutes = clockMinutes + dayOffset * 24 * 60;
 
       let windowStartMinutes: number;
       if (doorsTime) {

@@ -1,4 +1,5 @@
 import Database from '../config/database';
+import { BadRequestError } from '../utils/errors';
 
 /**
  * OnboardingService: Genre preference CRUD and onboarding completion tracking.
@@ -19,7 +20,7 @@ export class OnboardingService {
    */
   async saveGenrePreferences(userId: string, genres: string[]): Promise<void> {
     if (genres.length < 3 || genres.length > 8) {
-      throw new Error('Must select between 3 and 8 genres');
+      throw new BadRequestError('Must select between 3 and 8 genres');
     }
 
     // PERF-022: Wrap DELETE + INSERT in a transaction to prevent

@@ -180,8 +180,6 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(repository.requests.last.city, 'Detroit');
     expect(repository.requests.last.venueType, 'club');
-
-    container.read(paginatedVenuesProvider.notifier).search('ignored');
   });
 
   test(

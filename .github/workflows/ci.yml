@@ -215,6 +215,11 @@ jobs:
         flutter-version: '3.41.9'
         cache: true
 
+    # The runner's default JDK follows ubuntu-latest, and Gradle 8.13 cannot
+    # run on JDK 25. JDK 17 is preinstalled on the runner image.
+    - name: Use JDK 17 for Gradle
+      run: echo "JAVA_HOME=${JAVA_HOME_17_X64:?JDK 17 is missing from the runner image}" >> "$GITHUB_ENV"
+
     - name: Write Android local.properties
       working-directory: ./mobile/android
       run: printf 'flutter.sdk=%s\n' "$FLUTTER_ROOT" > local.properties

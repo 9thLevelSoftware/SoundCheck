@@ -92,21 +92,4 @@ class BadgeRepository {
       return Left(_mapErrorToFailure(e));
     }
   }
-
-  /// Check for newly earned badges (manual debug trigger -- badge eval is automatic)
-  Future<Either<Failure, List<UserBadge>>> checkNewBadges() async {
-    try {
-      final response = await _dioClient.post(
-        '${ApiConfig.badges}/check-awards',
-      );
-      final List<dynamic> data = response.data['data'] as List<dynamic>;
-      return Right(
-        data
-            .map((json) => UserBadge.fromJson(json as Map<String, dynamic>))
-            .toList(),
-      );
-    } catch (e) {
-      return Left(_mapErrorToFailure(e));
-    }
-  }
 }

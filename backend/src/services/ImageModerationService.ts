@@ -40,16 +40,30 @@ const SAFE_DEFAULT: SafeSearchResult = {
   flagReasons: [],
 };
 
+/** Cloud Vision needs its own credentials: inline JSON, or a key file path. */
+export function isImageScanConfigured(): boolean {
+  return Boolean(
+    process.env.GOOGLE_VISION_CREDENTIALS_JSON || process.env.GOOGLE_APPLICATION_CREDENTIALS
+  );
+}
+
 export class ImageModerationService {
   private client: any = null;
   private configured: boolean = false;
 
   constructor() {
+    if (!isImageScanConfigured()) {
+      logWarn('ImageModerationService: no Cloud Vision credentials. Image scanning disabled.');
+      return;
+    }
     try {
       // Dynamic import to handle missing @google-cloud/vision gracefully
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const vision = require('@google-cloud/vision');
-      this.client = new vision.ImageAnnotatorClient();
+      const inline = process.env.GOOGLE_VISION_CREDENTIALS_JSON;
+      this.client = new vision.ImageAnnotatorClient(
+        inline ? { credentials: JSON.parse(inline) } : undefined
+      );
       this.configured = true;
       logInfo('ImageModerationService: Cloud Vision SafeSearch configured');
     } catch (error: any) {

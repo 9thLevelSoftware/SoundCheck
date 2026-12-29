@@ -7,6 +7,7 @@ import 'dart:io';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/error/failures.dart';
 import '../../../core/providers/providers.dart';
+import '../../../shared/utils/validators.dart';
 import '../../../shared/widgets/brand_widgets.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -21,7 +22,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late TextEditingController _usernameController;
   late TextEditingController _firstNameController;
   late TextEditingController _lastNameController;
-  late TextEditingController _emailController;
   late TextEditingController _bioController;
 
   bool _isLoading = false;
@@ -35,7 +35,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _usernameController = TextEditingController(text: user?.username ?? '');
     _firstNameController = TextEditingController(text: user?.firstName ?? '');
     _lastNameController = TextEditingController(text: user?.lastName ?? '');
-    _emailController = TextEditingController(text: user?.email ?? '');
     _bioController = TextEditingController(text: user?.bio ?? '');
   }
 
@@ -44,7 +43,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _usernameController.dispose();
     _firstNameController.dispose();
     _lastNameController.dispose();
-    _emailController.dispose();
     _bioController.dispose();
     super.dispose();
   }
@@ -82,23 +80,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     });
 
     try {
-      final updates = <String, dynamic>{};
-
-      if (_usernameController.text.isNotEmpty) {
-        updates['username'] = _usernameController.text.trim();
-      }
-      if (_firstNameController.text.isNotEmpty) {
-        updates['firstName'] = _firstNameController.text.trim();
-      }
-      if (_lastNameController.text.isNotEmpty) {
-        updates['lastName'] = _lastNameController.text.trim();
-      }
-      if (_emailController.text.isNotEmpty) {
-        updates['email'] = _emailController.text.trim();
-      }
-      if (_bioController.text.isNotEmpty) {
-        updates['bio'] = _bioController.text.trim();
-      }
+      // Names and bio go even when empty, so that they can be cleared
+      final updates = <String, dynamic>{
+        'username': _usernameController.text.trim(),
+        'firstName': _firstNameController.text.trim(),
+        'lastName': _lastNameController.text.trim(),
+        'bio': _bioController.text.trim(),
+      };
 
       final profileRepository = ref.read(profileRepositoryProvider);
       final authRepository = ref.read(authRepositoryProvider);
@@ -269,15 +257,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     prefixIcon: Icon(Icons.person),
                     border: OutlineInputBorder(),
                   ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter a username';
-                    }
-                    if (value.length < 3) {
-                      return 'Username must be at least 3 characters';
-                    }
-                    return null;
-                  },
+                  validator: (value) => Validators.username(value?.trim()),
                 ),
                 const SizedBox(height: AppTheme.spacing16),
 
@@ -303,27 +283,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 ),
                 const SizedBox(height: AppTheme.spacing16),
 
-                // Email Field
+                // Sign-in address. Changing it needs an ownership check that
+                // the API does not have, so it is shown, not edited.
                 TextFormField(
-                  controller: _emailController,
+                  initialValue: user?.email ?? '',
+                  enabled: false,
                   decoration: const InputDecoration(
                     labelText: 'Email',
+                    helperText: 'To change it, write to support@soundcheck.app',
                     prefixIcon: Icon(Icons.email),
                     border: OutlineInputBorder(),
                   ),
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter an email';
-                    }
-                    final emailRegex = RegExp(
-                      r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
-                    );
-                    if (!emailRegex.hasMatch(value)) {
-                      return 'Please enter a valid email';
-                    }
-                    return null;
-                  },
                 ),
                 const SizedBox(height: AppTheme.spacing16),
 

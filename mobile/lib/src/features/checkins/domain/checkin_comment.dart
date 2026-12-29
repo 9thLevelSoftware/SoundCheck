@@ -13,7 +13,7 @@ sealed class CheckInComment with _$CheckInComment {
     required String userId,
     required String content,
     required String createdAt,
-    required String updatedAt,
+    String? updatedAt,
     // Populated fields
     User? user,
   }) = _CheckInComment;

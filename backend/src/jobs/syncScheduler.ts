@@ -1,13 +1,12 @@
 /**
  * Sync Job Scheduler
  *
- * Registers repeatable BullMQ jobs for automatic event syncing:
+ * Registers BullMQ job schedulers for automatic event syncing:
  *   - 'scheduled-sync': Every 4 hours (main sync)
  *   - 'check-cancellations': Daily at 6 AM UTC (cancellation check)
  *
- * Repeatable jobs are idempotent -- calling registerSyncJobs() multiple
- * times (e.g., on server restart) will NOT create duplicate jobs.
- * BullMQ deduplicates by the repeat pattern + jobId combination.
+ * Calling registerSyncJobs() on every server start is safe: each schedule is
+ * upserted under a fixed id, so it never creates duplicates.
  *
  * Also provides triggerManualSync() for on-demand testing.
  */
@@ -17,10 +16,10 @@ import { QueueContracts } from './queueContracts';
 import logger from '../utils/logger';
 
 /**
- * Register repeatable sync jobs in the BullMQ queue.
+ * Register the recurring sync jobs in the BullMQ queue.
  *
- * Safe to call on every server startup -- BullMQ deduplicates
- * repeatable jobs by jobId, so no duplicate schedules are created.
+ * Safe to call on every server startup -- each
+ * schedule is upserted under a fixed id, so no duplicates are created.
  */
 export async function registerSyncJobs(): Promise<void> {
   if (!eventSyncQueue) {
@@ -30,38 +29,24 @@ export async function registerSyncJobs(): Promise<void> {
 
   try {
     // Main sync: every 4 hours
-    await eventSyncQueue.add(
-      QueueContracts.eventSync.jobs.scheduledSync,
-      {},
-      {
-        repeat: {
-          pattern: '0 */4 * * *', // At minute 0, every 4 hours
-        },
-        jobId: 'scheduled-event-sync',
-      }
+    await eventSyncQueue.upsertJobScheduler(
+      'scheduled-event-sync',
+      { pattern: '0 */4 * * *', tz: 'UTC' },
+      { name: QueueContracts.eventSync.jobs.scheduledSync }
     );
 
     // Cancellation check: daily at 6 AM UTC
-    await eventSyncQueue.add(
-      QueueContracts.eventSync.jobs.checkCancellations,
-      {},
-      {
-        repeat: {
-          pattern: '0 6 * * *', // At 6:00 AM UTC daily
-        },
-        jobId: 'daily-cancellation-check',
-      }
+    await eventSyncQueue.upsertJobScheduler(
+      'daily-cancellation-check',
+      { pattern: '0 6 * * *', tz: 'UTC' },
+      { name: QueueContracts.eventSync.jobs.checkCancellations }
     );
 
-    await eventSyncQueue.add(
-      QueueContracts.eventSync.jobs.retentionCleanup,
-      {},
-      {
-        repeat: {
-          pattern: '0 3 * * *', // 03:00 UTC daily — GDPR retention + token cleanup
-        },
-        jobId: 'daily-retention-cleanup',
-      }
+    // Retention and expired-token cleanup: daily at 3 AM UTC
+    await eventSyncQueue.upsertJobScheduler(
+      'daily-retention-cleanup',
+      { pattern: '0 3 * * *', tz: 'UTC' },
+      { name: QueueContracts.eventSync.jobs.retentionCleanup }
     );
 
     logger.info(

@@ -174,7 +174,7 @@ void main() {
           addTearDown(harness.dispose);
           storagePlatform.failNextWrite(failedKey);
 
-          await harness.notifier.login(_userB.email, 'Password1!');
+          await harness.notifier.login(_userB.email!, 'Password1!');
 
           expect(
             await harness.container
@@ -278,6 +278,40 @@ void main() {
         expect(probeAuthorization, isNull);
       },
     );
+
+    for (final (status, keepsSession) in [
+      (503, true),
+      (429, true),
+      (401, false),
+    ]) {
+      test('refresh answered $status ${keepsSession ? 'keeps' : 'ends'} '
+          'the session', () async {
+        storagePlatform.values.addAll({
+          ApiConfig.tokenKey: 'token-a',
+          'refresh_token': 'refresh-token-a',
+          ApiConfig.userKey: jsonEncode(_userA.toJson()),
+        });
+        final adapter = _RouteAdapter(
+          (options) async => _jsonResponseBody({
+            'success': false,
+            'message': 'no',
+          }, statusCode: options.path == '/tokens/refresh' ? status : 401),
+        );
+        final client = DioClient(
+          secureStorage: const FlutterSecureStorage(),
+          dio: Dio(BaseOptions(baseUrl: ApiConfig.baseUrl))
+            ..httpClientAdapter = adapter,
+          refreshDio: Dio(BaseOptions(baseUrl: ApiConfig.baseUrl))
+            ..httpClientAdapter = adapter,
+        );
+        await client.authSessionStore.readSession();
+
+        await expectLater(client.get('/protected'), throwsA(isA<Failure>()));
+
+        final session = await client.authSessionStore.readSession();
+        expect(session?.accessToken, keepsSession ? 'token-a' : isNull);
+      });
+    }
 
     test('delayed Dio refresh for A cannot overwrite committed B', () async {
       storagePlatform.values.addAll({
@@ -549,7 +583,7 @@ void main() {
         final adapter = _RouteAdapter((options) {
           if (options.path == '${ApiConfig.auth}/login') {
             final email = (options.data as Map<String, dynamic>)['email'];
-            if (email == _userA.email) {
+            if (email == _userA.email!) {
               return _authResponseBody(_userA, token: 'token-a');
             }
             bRequested.complete();
@@ -571,9 +605,9 @@ void main() {
           'active:',
         );
 
-        final loginA = harness.notifier.login(_userA.email, 'Password1!');
+        final loginA = harness.notifier.login(_userA.email!, 'Password1!');
         await delayedActive.entered.future;
-        final loginB = harness.notifier.login(_userB.email, 'Password1!');
+        final loginB = harness.notifier.login(_userB.email!, 'Password1!');
         await bRequested.future;
         await loginB;
         delayedActive.release.complete();
@@ -879,7 +913,7 @@ void main() {
         final adapter = _RouteAdapter((options) {
           if (options.path == '${ApiConfig.auth}/login') {
             final email = (options.data as Map<String, dynamic>)['email'];
-            if (email == _userA.email) {
+            if (email == _userA.email!) {
               return _authResponseBody(_userA, token: 'token-a');
             }
             bRequested.complete();
@@ -903,9 +937,9 @@ void main() {
         );
         addTearDown(harness.dispose);
 
-        final loginA = harness.notifier.login(_userA.email, 'Password1!');
+        final loginA = harness.notifier.login(_userA.email!, 'Password1!');
         await repository.persistenceCompleted.future;
-        final loginB = harness.notifier.login(_userB.email, 'Password1!');
+        final loginB = harness.notifier.login(_userB.email!, 'Password1!');
         await bRequested.future;
         await loginB;
         repository.releasePersistence.complete();
@@ -1280,7 +1314,7 @@ void main() {
       });
       final harness = await _ProductionAuthHarness.create(adapter: adapter);
       addTearDown(harness.dispose);
-      await harness.notifier.login(_userA.email, 'Password1!');
+      await harness.notifier.login(_userA.email!, 'Password1!');
 
       final refresh = harness.notifier.refreshUser();
       await refreshEntered.future;
@@ -1316,11 +1350,11 @@ void main() {
         });
         final harness = await _ProductionAuthHarness.create(adapter: adapter);
         addTearDown(harness.dispose);
-        await harness.notifier.login(_userA.email, 'Password1!');
+        await harness.notifier.login(_userA.email!, 'Password1!');
 
         final refresh = harness.notifier.refreshUser();
         await refreshEntered.future;
-        await harness.notifier.login(_userB.email, 'Password1!');
+        await harness.notifier.login(_userB.email!, 'Password1!');
         refreshResponse.complete(
           _jsonResponseBody({'success': true, 'data': _userC.toJson()}),
         );
@@ -1347,7 +1381,7 @@ void main() {
         });
         final harness = await _ProductionAuthHarness.create(adapter: adapter);
         addTearDown(harness.dispose);
-        await harness.notifier.login(_userA.email, 'Password1!');
+        await harness.notifier.login(_userA.email!, 'Password1!');
         harness.revenueCat.logoutFailures.add(
           PlatformException(code: 'network_error'),
         );
@@ -1375,7 +1409,7 @@ void main() {
         });
         final harness = await _ProductionAuthHarness.create(adapter: adapter);
         addTearDown(harness.dispose);
-        await harness.notifier.login(_userA.email, 'Password1!');
+        await harness.notifier.login(_userA.email!, 'Password1!');
         harness.revenueCat.logoutFailures.addAll([
           PlatformException(code: 'network_error'),
           PlatformException(code: 'network_error'),
@@ -1411,7 +1445,7 @@ void main() {
       addTearDown(harness.dispose);
 
       final message = await harness.notifier.register(
-        email: _userA.email,
+        email: _userA.email!,
         password: 'Password1!',
         username: _userA.username,
       );
@@ -1486,12 +1520,12 @@ void main() {
         final delayedWrite = storagePlatform.delayNextWrite(ApiConfig.tokenKey);
 
         final authenticationA = harness.notifier.login(
-          _userA.email,
+          _userA.email!,
           'Password1!',
         );
         await delayedWrite.entered.future;
         final authenticationB = harness.notifier.login(
-          _userB.email,
+          _userB.email!,
           'Password1!',
         );
 
@@ -1558,9 +1592,9 @@ void main() {
         );
         addTearDown(harness.dispose);
 
-        await harness.notifier.login(_userA.email, 'Password1!');
-        await harness.notifier.login(_userB.email, 'Password1!');
-        await harness.notifier.login(_userC.email, 'Password1!');
+        await harness.notifier.login(_userA.email!, 'Password1!');
+        await harness.notifier.login(_userB.email!, 'Password1!');
+        await harness.notifier.login(_userC.email!, 'Password1!');
 
         expect(harness.container.read(authStateProvider).value, _userC);
         expect(

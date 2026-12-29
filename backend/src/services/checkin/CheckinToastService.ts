@@ -11,7 +11,7 @@
 import Database from '../../config/database';
 import { Toast, Comment } from './types';
 import logger from '../../utils/logger';
-import { NotFoundError } from '../../utils/errors';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../utils/errors';
 import { BlockService } from '../BlockService';
 
 export class CheckinToastService {
@@ -43,7 +43,7 @@ export class CheckinToastService {
       );
 
       if (insertResult.rows.length === 0) {
-        throw new Error('Already toasted this check-in');
+        throw new ConflictError('Already toasted this check-in');
       }
 
       // Get toast count and owner ID for WebSocket broadcast
@@ -215,7 +215,7 @@ export class CheckinToastService {
       );
 
       if (comment.rows.length === 0) {
-        throw new Error('Comment not found');
+        throw new NotFoundError('Comment not found');
       }
 
       const checkin = await this.db.query('SELECT user_id FROM checkins WHERE id = $1', [
@@ -223,12 +223,12 @@ export class CheckinToastService {
       ]);
 
       if (!checkin.rows.length) {
-        throw new Error('Checkin not found');
+        throw new NotFoundError('Check-in not found');
       }
 
       // Allow delete if user is comment author or check-in owner
       if (comment.rows[0].user_id !== userId && checkin.rows[0].user_id !== userId) {
-        throw new Error('Unauthorized to delete this comment');
+        throw new ForbiddenError('Unauthorized to delete this comment');
       }
 
       await this.db.query('DELETE FROM checkin_comments WHERE id = $1', [commentId]);
@@ -257,7 +257,7 @@ export class CheckinToastService {
     const result = await this.db.query(query, [commentId]);
 
     if (result.rows.length === 0) {
-      throw new Error('Comment not found');
+      throw new NotFoundError('Comment not found');
     }
 
     const row = result.rows[0];

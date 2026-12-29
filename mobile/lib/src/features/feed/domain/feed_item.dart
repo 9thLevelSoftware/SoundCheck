@@ -9,21 +9,22 @@ part 'feed_item.g.dart';
 sealed class FeedItem with _$FeedItem {
   const factory FeedItem({
     required String id,
-    @JsonKey(name: 'checkin_id') required String checkinId,
-    @JsonKey(name: 'user_id') required String userId,
+    required String checkinId,
+    required String userId,
     required String username,
-    @JsonKey(name: 'event_id') required String eventId,
-    @JsonKey(name: 'event_name') required String eventName,
-    @JsonKey(name: 'venue_name') required String venueName,
-    @JsonKey(name: 'created_at') required String createdAt,
-    @JsonKey(name: 'user_avatar_url') String? userAvatarUrl,
-    @JsonKey(name: 'photo_url') String? photoUrl,
-    @JsonKey(name: 'has_badge_earned') @Default(false) bool hasBadgeEarned,
-    @JsonKey(name: 'toast_count') @Default(0) int toastCount,
-    @JsonKey(name: 'comment_count') @Default(0) int commentCount,
-    @JsonKey(name: 'has_user_toasted') @Default(false) bool hasUserToasted,
-    @JsonKey(name: 'event_date') String? eventDate,
-    @JsonKey(name: 'comment_preview') String? commentPreview,
+    required String eventName,
+    required String venueName,
+    required String createdAt,
+    // Null for a manual (band + venue) check-in
+    String? eventId,
+    String? userAvatarUrl,
+    String? photoUrl,
+    @Default(false) bool hasBadgeEarned,
+    @Default(0) int toastCount,
+    @Default(0) int commentCount,
+    @Default(false) bool hasUserToasted,
+    String? eventDate,
+    String? commentPreview,
   }) = _FeedItem;
 
   factory FeedItem.fromJson(Map<String, dynamic> json) =>
@@ -35,8 +36,8 @@ sealed class FeedItem with _$FeedItem {
 sealed class FeedPage with _$FeedPage {
   const factory FeedPage({
     required List<FeedItem> items,
-    @JsonKey(name: 'next_cursor') String? nextCursor,
-    @JsonKey(name: 'has_more') @Default(false) bool hasMore,
+    String? nextCursor,
+    @Default(false) bool hasMore,
   }) = _FeedPage;
 
   factory FeedPage.fromJson(Map<String, dynamic> json) =>

@@ -3,6 +3,7 @@ import { DataExportService } from '../services/DataExportService';
 import { AuditService } from '../services/AuditService';
 import { authenticateToken, scopedRateLimit } from '../middleware/auth';
 import { ApiResponse } from '../types';
+import logger from '../utils/logger';
 
 const router = Router();
 const dataExportService = new DataExportService();
@@ -38,6 +39,9 @@ router.get('/export', authenticateToken, exportRateLimit, async (req: Request, r
   } catch (error: any) {
     // Sanitize error messages - only expose safe messages to client
     const isUserNotFound = error.message === 'User not found';
+    if (!isUserNotFound) {
+      logger.error('Data export failed', { userId: req.user?.id, error: error.message });
+    }
     const response: ApiResponse = {
       success: false,
       error: isUserNotFound ? 'User not found' : 'Failed to export user data',

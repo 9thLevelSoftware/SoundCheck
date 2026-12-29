@@ -7,6 +7,8 @@ part 'nearby_event.g.dart';
 /// Used for the event-first check-in flow
 @freezed
 sealed class NearbyEvent with _$NearbyEvent {
+  const NearbyEvent._();
+
   const factory NearbyEvent({
     required String id,
     required String eventDate,
@@ -17,6 +19,10 @@ sealed class NearbyEvent with _$NearbyEvent {
     @Default(false) bool isCancelled,
     @Default(false) bool isSoldOut,
     String? source,
+    String? description,
+    String? ticketUrl,
+    double? ticketPriceMin,
+    double? ticketPriceMax,
     double? distanceKm,
     int? checkinCount,
     NearbyEventVenue? venue,
@@ -28,6 +34,29 @@ sealed class NearbyEvent with _$NearbyEvent {
 
   factory NearbyEvent.fromJson(Map<String, dynamic> json) =>
       _$NearbyEventFromJson(json);
+
+  /// Everyone on the bill. Older events only carry a single band.
+  List<NearbyEventLineup> get bands {
+    if (lineup case final entries? when entries.isNotEmpty) return entries;
+    if (band case final only?) {
+      return [
+        NearbyEventLineup(bandId: only.id, isHeadliner: true, band: only),
+      ];
+    }
+    return const [];
+  }
+
+  String get title =>
+      eventName ?? band?.name ?? bands.firstOrNull?.band?.name ?? 'Live show';
+}
+
+/// '20:00:00' as '8:00 PM'. Text in another form is returned as it is.
+String formatClockTime(String time) {
+  final parts = time.split(':');
+  final hour = int.tryParse(parts.first);
+  if (parts.length < 2 || hour == null) return time;
+  final suffix = hour < 12 ? 'AM' : 'PM';
+  return '${hour % 12 == 0 ? 12 : hour % 12}:${parts[1]} $suffix';
 }
 
 /// Venue info nested in a nearby event

@@ -60,12 +60,12 @@ describe('ShareCardService public card reuse', () => {
     const generated = await service.generateCheckinCard('checkin-1', data);
 
     expect(generated).toEqual({
-      ogUrl: 'https://cdn.example.com/cards/checkin/checkin-1-og.png',
-      storiesUrl: 'https://cdn.example.com/cards/checkin/checkin-1-stories.png',
+      ogUrl: expect.stringMatching(/cards\/checkin\/checkin-1-og-[0-9a-f]{16}\.png$/),
+      storiesUrl: expect.stringMatching(/cards\/checkin\/checkin-1-stories-[0-9a-f]{16}\.png$/),
     });
     expect(mockUploadBuffer.mock.calls.map((call) => call[1])).toEqual([
-      'cards/checkin/checkin-1-og.png',
-      'cards/checkin/checkin-1-stories.png',
+      expect.stringMatching(/^cards\/checkin\/checkin-1-og-[0-9a-f]{16}\.png$/),
+      expect.stringMatching(/^cards\/checkin\/checkin-1-stories-[0-9a-f]{16}\.png$/),
     ]);
 
     mockUploadBuffer.mockClear();
@@ -75,6 +75,10 @@ describe('ShareCardService public card reuse', () => {
 
     expect(reused).toEqual(generated);
     expect(mockUploadBuffer).not.toHaveBeenCalled();
+
+    mockHeadObject.mockResolvedValue({ exists: false });
+    const rated = await service.generateCheckinCard('checkin-1', { ...data, rating: 4.5 });
+    expect(rated.ogUrl).not.toBe(generated.ogUrl);
   });
 
   it('uses deterministic badge card keys and reuses existing R2 objects', async () => {
@@ -93,8 +97,8 @@ describe('ShareCardService public card reuse', () => {
     await service.generateBadgeCard('badge-award-1', data);
 
     expect(mockUploadBuffer.mock.calls.map((call) => call[1])).toEqual([
-      'cards/badge/badge-award-1-og.png',
-      'cards/badge/badge-award-1-stories.png',
+      expect.stringMatching(/^cards\/badge\/badge-award-1-og-[0-9a-f]{16}\.png$/),
+      expect.stringMatching(/^cards\/badge\/badge-award-1-stories-[0-9a-f]{16}\.png$/),
     ]);
 
     mockUploadBuffer.mockClear();
@@ -124,8 +128,8 @@ describe('ShareCardService public card reuse', () => {
     await service.generateWrappedCard('user-1', 2026, data);
 
     expect(mockUploadBuffer.mock.calls.map((call) => call[1])).toEqual([
-      'cards/wrapped/user-1-2026-summary-og.png',
-      'cards/wrapped/user-1-2026-summary-stories.png',
+      expect.stringMatching(/^cards\/wrapped\/user-1-2026-summary-og-[0-9a-f]{16}\.png$/),
+      expect.stringMatching(/^cards\/wrapped\/user-1-2026-summary-stories-[0-9a-f]{16}\.png$/),
     ]);
 
     mockUploadBuffer.mockClear();
@@ -154,8 +158,8 @@ describe('ShareCardService public card reuse', () => {
     await service.generateWrappedStatCard('user-1', 2026, data);
 
     expect(mockUploadBuffer.mock.calls.map((call) => call[1])).toEqual([
-      'cards/wrapped/user-1-2026-top-artist-og.png',
-      'cards/wrapped/user-1-2026-top-artist-stories.png',
+      expect.stringMatching(/^cards\/wrapped\/user-1-2026-top-artist-og-[0-9a-f]{16}\.png$/),
+      expect.stringMatching(/^cards\/wrapped\/user-1-2026-top-artist-stories-[0-9a-f]{16}\.png$/),
     ]);
 
     mockUploadBuffer.mockClear();

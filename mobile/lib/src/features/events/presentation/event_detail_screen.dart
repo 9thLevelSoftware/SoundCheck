@@ -1,23 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/providers.dart';
+import '../../../shared/utils/open_link.dart';
 import '../../../shared/widgets/brand_widgets.dart';
-import '../../discover/domain/discovery_models.dart';
+import '../../checkins/domain/nearby_event.dart';
+import '../../checkins/presentation/event_check_in.dart';
 import 'rsvp_button.dart';
 import 'friends_going_widget.dart';
 
 /// Provider to fetch event detail data.
-/// Reuses the DiscoveryRepository's existing event data via the discover endpoint.
 final eventDetailProvider = FutureProvider.autoDispose
-    .family<DiscoverEvent, String>((ref, eventId) async {
+    .family<NearbyEvent, String>((ref, eventId) async {
       final dioClient = ref.watch(dioClientProvider);
       final response = await dioClient.get('/events/$eventId');
       final data = response.data['data'] as Map<String, dynamic>;
-      return DiscoverEvent.fromEventJson(data);
+      return NearbyEvent.fromJson(data);
     });
 
 /// Event Detail Screen
@@ -77,14 +79,44 @@ class EventDetailScreen extends ConsumerWidget {
   }
 }
 
-class _EventContent extends StatelessWidget {
-  final DiscoverEvent event;
+class _EventContent extends ConsumerStatefulWidget {
+  final NearbyEvent event;
   final String eventId;
 
   const _EventContent({required this.event, required this.eventId});
 
   @override
+  ConsumerState<_EventContent> createState() => _EventContentState();
+}
+
+class _EventContentState extends ConsumerState<_EventContent> {
+  bool _checkingIn = false;
+
+  NearbyEvent get event => widget.event;
+  String get eventId => widget.eventId;
+
+  Future<void> _checkIn() async {
+    setState(() => _checkingIn = true);
+    await checkInToEvent(context, ref, event);
+    if (mounted) setState(() => _checkingIn = false);
+  }
+
+  String? get _priceText {
+    final low = event.ticketPriceMin;
+    final high = event.ticketPriceMax;
+    if (low == null && high == null) return null;
+    final money = NumberFormat.simpleCurrency();
+    if (low == null || high == null || low == high) {
+      return money.format(low ?? high);
+    }
+    return '${money.format(low)} to ${money.format(high)}';
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final bandImageUrl = event.bands.firstOrNull?.band?.imageUrl;
+    final ticketUrl = event.ticketUrl;
+    final checkinCount = event.checkinCount ?? 0;
     return CustomScrollView(
       slivers: [
         // Poster header with event art
@@ -97,9 +129,9 @@ class _EventContent extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 // Band image or gradient fallback
-                if (event.bandImageUrl != null)
+                if (bandImageUrl != null)
                   CachedNetworkImage(
-                    imageUrl: event.bandImageUrl!,
+                    imageUrl: bandImageUrl,
                     fit: BoxFit.cover,
                     errorWidget: (_, _, _) => _buildGradientBg(),
                   )
@@ -126,7 +158,7 @@ class _EventContent extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        event.eventName ?? event.bandName ?? 'Event',
+                        event.title,
                         style: const TextStyle(
                           color: AppTheme.textPrimary,
                           fontSize: 24,
@@ -136,10 +168,10 @@ class _EventContent extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (event.venueName != null) ...[
+                      if (event.venue case final venue?) ...[
                         const SizedBox(height: 4),
                         Text(
-                          event.venueName!,
+                          venue.name,
                           style: const TextStyle(
                             color: AppTheme.textSecondary,
                             fontSize: 16,
@@ -162,12 +194,71 @@ class _EventContent extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Date and location row
-                NeonGlassPanel(child: _buildInfoRow(context)),
+                InkWell(
+                  onTap: event.venue == null
+                      ? null
+                      : () => context.push('/venues/${event.venue!.id}'),
+                  child: NeonGlassPanel(child: _buildInfoRow(context)),
+                ),
 
                 const SizedBox(height: 24),
 
-                // RSVP Button (primary action)
-                Center(child: RsvpButton(eventId: eventId)),
+                if (event.isCancelled) ...[
+                  const NeonGlassPanel(
+                    child: Row(
+                      children: [
+                        Icon(Icons.event_busy, color: AppTheme.error),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'This show has been cancelled',
+                            style: TextStyle(
+                              color: AppTheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  if (isCheckInDay(event.eventDate)) ...[
+                    if (_checkingIn)
+                      const Center(
+                        child: CircularProgressIndicator(
+                          color: AppTheme.voltLime,
+                        ),
+                      )
+                    else
+                      SizedBox(
+                        width: double.infinity,
+                        child: NeonGradientButton(
+                          onPressed: _checkIn,
+                          label: 'Check In',
+                          icon: Icons.check_circle_outline,
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                  ],
+                  Center(child: RsvpButton(eventId: eventId)),
+                  if (ticketUrl != null && ticketUrl.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => openLink(context, ticketUrl),
+                        icon: const Icon(Icons.confirmation_number_outlined),
+                        label: Text(
+                          event.isSoldOut
+                              ? 'Sold out: view ticket page'
+                              : _priceText == null
+                              ? 'Get tickets'
+                              : 'Get tickets, $_priceText',
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
 
                 const SizedBox(height: 16),
 
@@ -176,40 +267,49 @@ class _EventContent extends StatelessWidget {
 
                 const SizedBox(height: 24),
 
-                // Genre badge
-                if (event.bandGenre != null) ...[
-                  const Text(
-                    'Genre',
-                    style: TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1,
+                if (event.bands.isNotEmpty) ...[
+                  const _DetailHeading('Lineup'),
+                  for (final entry in event.bands)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.music_note,
+                        color: AppTheme.voltLime,
+                      ),
+                      title: Text(entry.band?.name ?? 'To be announced'),
+                      subtitle: switch ((
+                        entry.isHeadliner,
+                        entry.band?.genre,
+                      )) {
+                        (true, final genre?) => Text('Headliner, $genre'),
+                        (true, null) => const Text('Headliner'),
+                        (false, final genre?) => Text(genre),
+                        _ => null,
+                      },
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/bands/${entry.bandId}'),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Chip(
-                    label: Text(event.bandGenre!),
-                    backgroundColor: AppTheme.voltLime.withValues(alpha: 0.15),
-                    labelStyle: const TextStyle(
-                      color: AppTheme.voltLime,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    side: BorderSide.none,
+                ],
+                if (event.description?.trim() case final about?
+                    when about.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  const _DetailHeading('About'),
+                  Text(
+                    about,
+                    style: const TextStyle(color: AppTheme.textPrimary),
                   ),
                 ],
 
                 const SizedBox(height: 16),
 
                 // Check-in count if available
-                if (event.checkinCount > 0) ...[
+                if (checkinCount > 0) ...[
                   Row(
                     children: [
                       Expanded(
                         child: StatGlowTile(
-                          value: '${event.checkinCount}',
-                          label:
-                              'check-in${event.checkinCount == 1 ? '' : 's'}',
+                          value: '$checkinCount',
+                          label: 'check-in${checkinCount == 1 ? '' : 's'}',
                           icon: Icons.people_outline,
                         ),
                       ),
@@ -237,8 +337,13 @@ class _EventContent extends StatelessWidget {
     }
 
     final locationParts = <String>[];
-    if (event.venueCity != null) locationParts.add(event.venueCity!);
-    if (event.venueState != null) locationParts.add(event.venueState!);
+    if (event.venue?.name case final name?) locationParts.add(name);
+    if (event.venue?.city case final city?) locationParts.add(city);
+    if (event.venue?.state case final state?) locationParts.add(state);
+    final times = [
+      if (event.doorsTime case final doors?) 'Doors ${formatClockTime(doors)}',
+      if (event.startTime case final start?) 'Show ${formatClockTime(start)}',
+    ].join(', ');
     final location = locationParts.join(', ');
 
     return Column(
@@ -264,6 +369,28 @@ class _EventContent extends StatelessWidget {
               ),
             ],
           ),
+        if (times.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(
+                Icons.schedule,
+                color: AppTheme.textSecondary,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  times,
+                  style: const TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
         if (location.isNotEmpty) ...[
           const SizedBox(height: 8),
           Row(
@@ -308,6 +435,28 @@ class _EventContent extends StatelessWidget {
       AppTheme.flashStageMarkPortraitAsset,
       fit: BoxFit.cover,
       semanticLabel: 'SoundCheck event poster artwork',
+    );
+  }
+}
+
+class _DetailHeading extends StatelessWidget {
+  const _DetailHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: AppTheme.textSecondary,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 1,
+        ),
+      ),
     );
   }
 }

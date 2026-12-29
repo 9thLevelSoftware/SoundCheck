@@ -8,6 +8,8 @@ import '../../../shared/widgets/brand_widgets.dart';
 import '../../badges/domain/badge.dart';
 import '../../badges/presentation/badge_providers.dart';
 import '../../checkins/domain/checkin.dart';
+import '../../checkins/domain/nearby_event.dart';
+import '../../checkins/presentation/checkin_extras.dart';
 import 'share_card_preview.dart';
 import 'share_providers.dart';
 
@@ -17,12 +19,16 @@ class CelebrationParams {
   final String bandName;
   final String venueName;
   final List<EarnedBadge> earnedBadges;
+  final List<NearbyEventLineup> lineup;
+  final int photoCount;
 
   const CelebrationParams({
     required this.checkinId,
     required this.bandName,
     required this.venueName,
     this.earnedBadges = const [],
+    this.lineup = const [],
+    this.photoCount = 0,
   });
 }
 
@@ -167,6 +173,14 @@ class _CelebrationScreenState extends ConsumerState<CelebrationScreen>
                     'I just checked in at ${params.venueName} for ${params.bandName}!',
                 shareUrl:
                     'https://soundcheck-app.up.railway.app/share/c/${params.checkinId}',
+              ),
+              const SizedBox(height: 24),
+
+              CheckinExtras(
+                checkinId: params.checkinId,
+                lineup: params.lineup,
+                venueName: params.venueName,
+                photoCount: params.photoCount,
               ),
               const SizedBox(height: 24),
 

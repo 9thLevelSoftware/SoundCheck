@@ -12,17 +12,13 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/services/location_service.dart';
 import '../../../shared/widgets/brand_widgets.dart';
 import '../domain/nearby_event.dart';
-import '../domain/checkin.dart';
+import '../domain/vibe_tag.dart';
 import 'providers/checkin_providers.dart';
-import 'photo_upload_sheet.dart';
-import 'rating_bottom_sheet.dart';
+import 'event_check_in.dart';
 import '../../../shared/utils/a11y_utils.dart';
-import '../../sharing/presentation/share_card_preview.dart';
-import '../../sharing/presentation/share_providers.dart';
-import '../../badges/presentation/badge_providers.dart';
+import '../../bands/domain/band.dart';
 import '../../venues/domain/venue.dart';
 import '../../sharing/presentation/celebration_screen.dart';
-import '../../feed/presentation/providers/feed_providers.dart';
 
 /// Check-in Screen - Event-first quick-tap flow
 ///
@@ -35,17 +31,12 @@ class CheckInScreen extends ConsumerStatefulWidget {
   ConsumerState<CheckInScreen> createState() => _CheckInScreenState();
 }
 
-enum _ScreenState { events, success, manual }
+enum _ScreenState { events, manual }
 
 class _CheckInScreenState extends ConsumerState<CheckInScreen> {
   _ScreenState _screenState = _ScreenState.events;
   String? _checkingInEventId;
-  CheckIn? _completedCheckIn;
-  NearbyEvent? _checkedInEvent;
   Position? _cachedPosition;
-  bool _ratingsCompleted = false;
-  bool _venueRatingCompleted = false;
-  bool _photosUploaded = false;
 
   // Manual check-in state (legacy fallback)
   final TextEditingController _bandSearchController = TextEditingController();
@@ -61,21 +52,6 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
   bool _isSearchingBand = true;
   final List<XFile> _selectedImages = [];
   static const int _maxImages = 4;
-
-  final List<Map<String, String>> _vibeOptions = [
-    // Primary vibes (shown initially)
-    {'id': 'great_sound', 'name': 'Great Sound', 'icon': '\u{1F50A}'},
-    {'id': 'good_vibes', 'name': 'Good Vibes', 'icon': '\u{270C}'},
-    {'id': 'epic_lighting', 'name': 'Epic Lighting', 'icon': '\u{2728}'},
-    {'id': 'packed', 'name': 'Packed House', 'icon': '\u{1F465}'},
-    {'id': 'intimate', 'name': 'Intimate', 'icon': '\u{1F56F}'},
-    {'id': 'singing_along', 'name': 'Singing Along', 'icon': '\u{1F3A4}'},
-    // Expanded vibes (behind "More vibes")
-    {'id': 'mosh_pit', 'name': 'Mosh Pit', 'icon': '\u{1F918}'},
-    {'id': 'crowd_surfing', 'name': 'Crowd Surfing', 'icon': '\u{1F3C4}'},
-    {'id': 'headbanging', 'name': 'Headbanging', 'icon': '\u{1F3B8}'},
-    {'id': 'pyro', 'name': 'Pyro', 'icon': '\u{1F525}'},
-  ];
 
   @override
   void initState() {
@@ -97,105 +73,8 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
 
   Future<void> _checkInToEvent(NearbyEvent event) async {
     setState(() => _checkingInEventId = event.id);
-
-    // Use cached position or fetch fresh
-    final position =
-        _cachedPosition ?? await LocationService.getCurrentPosition();
-
-    final notifier = ref.read(createEventCheckInProvider.notifier);
-    final checkIn = await notifier.submit(
-      eventId: event.id,
-      locationLat: position?.latitude,
-      locationLon: position?.longitude,
-    );
-
-    if (!mounted) return;
-
-    if (checkIn != null) {
-      ref.read(activeEventIdsProvider.notifier).addEventId(event.id);
-
-      if (!mounted) return;
-      final bandName =
-          event.eventName ??
-          event.band?.name ??
-          event.lineup?.firstOrNull?.band?.name ??
-          'Live show';
-      final venueName = event.venue?.name ?? 'Venue';
-      context.pushReplacement(
-        '/celebration',
-        extra: CelebrationParams(
-          checkinId: checkIn.id,
-          bandName: bandName,
-          venueName: venueName,
-          earnedBadges: checkIn.earnedBadges ?? const [],
-        ),
-      );
-      setState(() => _checkingInEventId = null);
-    } else {
-      // Check for duplicate check-in (409)
-      final error = ref.read(createEventCheckInProvider);
-      final errorMsg = error.error?.toString() ?? '';
-      final isDuplicate =
-          errorMsg.contains('already') ||
-          errorMsg.contains('duplicate') ||
-          errorMsg.contains('409');
-
-      setState(() => _checkingInEventId = null);
-
-      if (isDuplicate) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("You've already checked in to this event"),
-            backgroundColor: AppTheme.warning,
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              errorMsg.isNotEmpty
-                  ? errorMsg
-                  : 'Failed to check in. Please try again.',
-            ),
-            backgroundColor: AppTheme.error,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _openBandRatings() async {
-    if (_completedCheckIn == null || _checkedInEvent == null) return;
-
-    final result = await RatingBottomSheet.show(
-      context,
-      checkinId: _completedCheckIn!.id,
-      eventId: _checkedInEvent!.id,
-      lineup: _checkedInEvent!.lineup,
-      venueName: _checkedInEvent!.venue?.name,
-      initialTab: 0,
-    );
-
-    if (result == true && mounted) {
-      setState(() => _ratingsCompleted = true);
-    }
-  }
-
-  Future<void> _openVenueRating() async {
-    if (_completedCheckIn == null || _checkedInEvent == null) return;
-
-    final result = await RatingBottomSheet.show(
-      context,
-      checkinId: _completedCheckIn!.id,
-      eventId: _checkedInEvent!.id,
-      lineup: _checkedInEvent!.lineup,
-      venueName: _checkedInEvent!.venue?.name,
-      initialTab: 1,
-    );
-
-    if (result == true && mounted) {
-      setState(() => _venueRatingCompleted = true);
-    }
+    await checkInToEvent(context, ref, event, position: _cachedPosition);
+    if (mounted) setState(() => _checkingInEventId = null);
   }
 
   @override
@@ -220,7 +99,6 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
         heroOpacity: 0.54,
         child: switch (_screenState) {
           _ScreenState.events => _buildEventList(),
-          _ScreenState.success => _buildSuccessState(),
           _ScreenState.manual =>
             _isSearchingBand ? _buildBandSearch() : _buildCheckInForm(),
         },
@@ -417,384 +295,6 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
     );
   }
 
-  // ======== BADGE SECTIONS FOR SUCCESS STATE ========
-
-  Widget _buildEarnedBadgesSection(List<EarnedBadge> badges) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Row(
-          children: [
-            Icon(Icons.emoji_events, color: AppTheme.toastGold, size: 20),
-            SizedBox(width: 8),
-            Text(
-              'Badges Earned!',
-              style: TextStyle(
-                color: AppTheme.toastGold,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ...badges.map((badge) {
-          final color = _parseBadgeColor(badge.color);
-          return Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppTheme.toastGold.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
-              border: Border.all(
-                color: AppTheme.toastGold.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.emoji_events, color: color, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    badge.name,
-                    style: const TextStyle(
-                      color: AppTheme.textPrimary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const Icon(Icons.star, color: AppTheme.toastGold, size: 18),
-              ],
-            ),
-          );
-        }),
-      ],
-    );
-  }
-
-  Widget _buildBadgeProgressSection() {
-    final progressAsync = ref.watch(badgeProgressProvider);
-
-    return progressAsync.when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
-      data: (allProgress) {
-        final nearCompletion = allProgress.where((bp) {
-          if (bp.isEarned) return false;
-          if (bp.requirementValue <= 0) return false;
-          final pct = bp.currentValue / bp.requirementValue;
-          return pct >= 0.3;
-        }).toList();
-
-        if (nearCompletion.isEmpty) return const SizedBox.shrink();
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Badge Progress',
-                style: TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            ...nearCompletion.take(3).map((bp) {
-              final pct = (bp.currentValue / bp.requirementValue).clamp(
-                0.0,
-                1.0,
-              );
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            bp.badge.name,
-                            style: const TextStyle(
-                              color: AppTheme.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(3),
-                            child: LinearProgressIndicator(
-                              value: pct,
-                              minHeight: 6,
-                              backgroundColor: Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHighest,
-                              valueColor: const AlwaysStoppedAnimation<Color>(
-                                AppTheme.voltLime,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      '${bp.currentValue}/${bp.requirementValue}',
-                      style: const TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-            const SizedBox(height: 8),
-          ],
-        );
-      },
-    );
-  }
-
-  Color _parseBadgeColor(String? hex) {
-    if (hex == null || hex.isEmpty) return AppTheme.voltLime;
-    final code = hex.replaceAll('#', '');
-    if (code.length != 6) return AppTheme.voltLime;
-    return Color(int.parse('FF$code', radix: 16));
-  }
-
-  // ======== SUCCESS STATE ========
-
-  Widget _buildSuccessState() {
-    final event = _checkedInEvent;
-    final eventName =
-        event?.eventName ??
-        event?.band?.name ??
-        event?.lineup?.firstOrNull?.band?.name ??
-        'Event';
-    final isVerified = _completedCheckIn?.isVerified ?? false;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          const SizedBox(height: 24),
-
-          // Success header
-          Container(
-            width: 80,
-            height: 80,
-            decoration: const BoxDecoration(
-              gradient: AppTheme.primaryGradient,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.check,
-              color: Theme.of(context).scaffoldBackgroundColor,
-              size: 48,
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            "You're checked in!",
-            style: TextStyle(
-              color: AppTheme.textPrimary,
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            eventName,
-            style: const TextStyle(
-              color: AppTheme.voltLime,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          if (event?.venue?.name != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              event!.venue!.name,
-              style: const TextStyle(
-                color: AppTheme.textSecondary,
-                fontSize: 14,
-              ),
-            ),
-          ],
-          if (isVerified) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppTheme.voltLime.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.verified, color: AppTheme.voltLime, size: 16),
-                  SizedBox(width: 4),
-                  Text(
-                    'Location verified',
-                    style: TextStyle(
-                      color: AppTheme.voltLime,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 24),
-
-          // Earned badges section
-          if (_completedCheckIn?.earnedBadges != null &&
-              _completedCheckIn!.earnedBadges!.isNotEmpty) ...[
-            _buildEarnedBadgesSection(_completedCheckIn!.earnedBadges!),
-            const SizedBox(height: 16),
-          ],
-
-          // Badge progress section
-          _buildBadgeProgressSection(),
-
-          // Share card preview
-          if (_completedCheckIn != null) ...[
-            const SizedBox(height: 16),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Share your check-in',
-                style: TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            ShareCardPreview(
-              cardUrls: ref.watch(checkinCardProvider(_completedCheckIn!.id)),
-              shareText:
-                  'I just checked in at ${event?.venue?.name ?? "the show"} for $eventName!',
-              shareUrl:
-                  'https://soundcheck-app.up.railway.app/share/c/${_completedCheckIn!.id}',
-            ),
-          ],
-          const SizedBox(height: 24),
-
-          // Enrichment options
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Add to your check-in',
-              style: TextStyle(
-                color: AppTheme.textSecondary,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Rate bands
-          _EnrichmentCard(
-            icon: Icons.star,
-            iconColor: AppTheme.voltLime,
-            label: 'Rate the bands',
-            completed: _ratingsCompleted,
-            onTap: _openBandRatings,
-          ),
-          const SizedBox(height: 8),
-
-          // Rate venue
-          _EnrichmentCard(
-            icon: Icons.location_on,
-            iconColor: AppTheme.hotOrange,
-            label: 'Rate the venue',
-            completed: _venueRatingCompleted,
-            onTap: _openVenueRating,
-          ),
-          const SizedBox(height: 8),
-
-          // Add photos
-          _EnrichmentCard(
-            icon: Icons.camera_alt,
-            iconColor: AppTheme.electricBlue,
-            label: 'Add photos',
-            completed: _photosUploaded,
-            onTap: () {
-              if (_completedCheckIn == null) return;
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Theme.of(context).colorScheme.surface,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                ),
-                builder: (context) => PhotoUploadSheet(
-                  checkinId: _completedCheckIn!.id,
-                  onComplete: (updatedCheckIn) {
-                    setState(() {
-                      _completedCheckIn = updatedCheckIn;
-                      _photosUploaded = true;
-                    });
-                  },
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 32),
-
-          // Done button
-          SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: ElevatedButton(
-              onPressed: () => context.pop(),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.voltLime,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: Text(
-                'Done',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 32),
-        ],
-      ),
-    );
-  }
-
   // ======== MANUAL CHECK-IN (FALLBACK) ========
 
   bool get _canSubmitManual =>
@@ -828,7 +328,26 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
     if (!mounted) return;
 
     if (checkIn != null) {
-      if (!mounted) return;
+      var photosSaved = 0;
+      if (_selectedImages.isNotEmpty) {
+        final upload = await ref
+            .read(uploadRepositoryProvider)
+            .uploadPhotos(checkIn.id, _selectedImages);
+        if (!mounted) return;
+        if (upload.isRight()) {
+          photosSaved = _selectedImages.length;
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                "You're checked in, but the photos did not upload. "
+                'You can add them again below.',
+              ),
+              backgroundColor: AppTheme.warning,
+            ),
+          );
+        }
+      }
       context.pushReplacement(
         '/celebration',
         extra: CelebrationParams(
@@ -836,17 +355,25 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
           bandName: _selectedBandName ?? checkIn.band?.name ?? 'Band',
           venueName: _selectedVenueName ?? checkIn.venue?.name ?? 'Venue',
           earnedBadges: checkIn.earnedBadges ?? const [],
+          lineup: [
+            NearbyEventLineup(
+              bandId: _selectedBandId!,
+              isHeadliner: true,
+              band: NearbyEventBand(
+                id: _selectedBandId!,
+                name: _selectedBandName ?? 'Band',
+              ),
+            ),
+          ],
+          photoCount: photosSaved,
         ),
       );
       setState(() => _isSubmittingManual = false);
     } else {
-      // Check for duplicate (409)
-      final error = ref.read(createManualCheckInProvider);
-      final errorMsg = error.error?.toString() ?? '';
-      final isDuplicate =
-          errorMsg.contains('already') ||
-          errorMsg.contains('duplicate') ||
-          errorMsg.contains('409');
+      final error = checkInErrorText(
+        ref.read(createManualCheckInProvider).error,
+      );
+      final isDuplicate = isDuplicateCheckIn(error);
 
       setState(() => _isSubmittingManual = false);
 
@@ -855,9 +382,7 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
           content: Text(
             isDuplicate
                 ? "You've already checked in to this band here today"
-                : errorMsg.isNotEmpty
-                ? errorMsg
-                : 'Failed to check in. Please try again.',
+                : error,
           ),
           backgroundColor: isDuplicate ? AppTheme.warning : AppTheme.error,
         ),
@@ -871,6 +396,23 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
       _selectedBandName = name;
       _isSearchingBand = false;
     });
+  }
+
+  /// Add a band that search does not know, then use it for this check-in.
+  Future<void> _addBand(String name) async {
+    final result = await ref
+        .read(bandRepositoryProvider)
+        .createBand(CreateBandRequest(name: name));
+    if (!mounted) return;
+    result.fold(
+      (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not add the band. ${failure.message}'),
+          backgroundColor: AppTheme.error,
+        ),
+      ),
+      (band) => _selectBand(band.id, band.name),
+    );
   }
 
   void _selectVenue(String id, String name) {
@@ -1167,6 +709,13 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
                     ),
                     textAlign: TextAlign.center,
                   ),
+                  const SizedBox(height: 16),
+                  if (searchQuery.trim().length > 1)
+                    OutlinedButton.icon(
+                      onPressed: () => _addBand(searchQuery.trim()),
+                      icon: const Icon(Icons.add),
+                      label: Text('Add "${searchQuery.trim()}"'),
+                    ),
                 ],
               ),
             ),
@@ -1304,15 +853,18 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
           ),
           const SizedBox(height: 24),
 
-          // Vibes
-          const _SectionTitle(title: 'Tag the vibes'),
-          const SizedBox(height: 12),
-          _VibeSelector(
-            vibes: _vibeOptions,
-            selectedVibes: _selectedVibes,
-            onToggle: _toggleVibe,
-          ),
-          const SizedBox(height: 24),
+          // Vibes (optional, so the section is left out if tags cannot load)
+          if (ref.watch(vibeTagsProvider).value case final vibes?
+              when vibes.isNotEmpty) ...[
+            const _SectionTitle(title: 'Tag the vibes'),
+            const SizedBox(height: 12),
+            _VibeSelector(
+              vibes: vibes,
+              selectedVibes: _selectedVibes,
+              onToggle: _toggleVibe,
+            ),
+            const SizedBox(height: 24),
+          ],
 
           // Comment
           const _SectionTitle(title: "What's the vibe? (optional)"),
@@ -1390,6 +942,7 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
         builder: (context, scrollController) => _VenueSearchSheet(
           scrollController: scrollController,
           onSelect: _selectVenue,
+          position: _cachedPosition,
         ),
       ),
     );
@@ -1513,8 +1066,10 @@ class _EventCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Text(
                   [
-                    if (event.doorsTime != null) 'Doors: ${event.doorsTime}',
-                    if (event.startTime != null) 'Starts: ${event.startTime}',
+                    if (event.doorsTime != null)
+                      'Doors: ${formatClockTime(event.doorsTime!)}',
+                    if (event.startTime != null)
+                      'Starts: ${formatClockTime(event.startTime!)}',
                   ].join(' | '),
                   style: const TextStyle(
                     color: AppTheme.textSecondary,
@@ -1619,78 +1174,6 @@ class _EventCard extends StatelessWidget {
                   ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ======== ENRICHMENT CARD WIDGET ========
-
-class _EnrichmentCard extends StatelessWidget {
-  const _EnrichmentCard({
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.completed,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-  final bool completed;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: '$label${completed ? ", completed" : ""}',
-      button: true,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: completed
-                  ? AppTheme.voltLime.withValues(alpha: 0.5)
-                  : Theme.of(context).colorScheme.surfaceContainerHighest,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: iconColor, size: 24),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    color: AppTheme.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (completed)
-                const Icon(
-                  Icons.check_circle,
-                  color: AppTheme.voltLime,
-                  size: 24,
-                )
-              else
-                const Icon(Icons.chevron_right, color: AppTheme.textTertiary),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -2068,7 +1551,7 @@ class _VibeSelector extends StatefulWidget {
     required this.onToggle,
   });
 
-  final List<Map<String, String>> vibes;
+  final List<VibeTag> vibes;
   final Set<String> selectedVibes;
   final Function(String) onToggle;
 
@@ -2087,7 +1570,7 @@ class _VibeSelectorState extends State<_VibeSelector> {
         widget.vibes.length > _initialCount &&
         widget.vibes
             .skip(_initialCount)
-            .any((v) => widget.selectedVibes.contains(v['id']));
+            .any((v) => widget.selectedVibes.contains(v.id));
     final showAll = _expanded || hasHiddenSelection;
     final visibleVibes = showAll
         ? widget.vibes
@@ -2098,9 +1581,9 @@ class _VibeSelectorState extends State<_VibeSelector> {
       runSpacing: 8,
       children: [
         ...visibleVibes.map((vibe) {
-          final isSelected = widget.selectedVibes.contains(vibe['id']);
+          final isSelected = widget.selectedVibes.contains(vibe.id);
           return GestureDetector(
-            onTap: () => widget.onToggle(vibe['id']!),
+            onTap: () => widget.onToggle(vibe.id),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
@@ -2117,10 +1600,12 @@ class _VibeSelectorState extends State<_VibeSelector> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(vibe['icon']!, style: const TextStyle(fontSize: 14)),
-                  const SizedBox(width: 6),
+                  if (vibe.icon case final icon?) ...[
+                    Text(icon, style: const TextStyle(fontSize: 14)),
+                    const SizedBox(width: 6),
+                  ],
                   Text(
-                    vibe['name']!,
+                    vibe.displayName,
                     style: TextStyle(
                       color: isSelected
                           ? Theme.of(context).scaffoldBackgroundColor
@@ -2175,10 +1660,14 @@ class _VenueSearchSheet extends ConsumerStatefulWidget {
   const _VenueSearchSheet({
     required this.scrollController,
     required this.onSelect,
+    this.position,
   });
 
   final ScrollController scrollController;
   final void Function(String id, String name) onSelect;
+
+  /// Where the user is, used as the location of a venue they add.
+  final Position? position;
 
   @override
   ConsumerState<_VenueSearchSheet> createState() => _VenueSearchSheetState();
@@ -2189,6 +1678,9 @@ class _VenueSearchSheetState extends ConsumerState<_VenueSearchSheet> {
   Timer? _debounce;
   List<Venue> _venues = [];
   bool _loading = false;
+
+  /// The query the current results answer; null until a search has finished.
+  String? _searched;
 
   @override
   void initState() {
@@ -2204,6 +1696,7 @@ class _VenueSearchSheetState extends ConsumerState<_VenueSearchSheet> {
         if (mounted) {
           setState(() {
             _venues = [];
+            _searched = null;
             _loading = false;
           });
         }
@@ -2220,17 +1713,50 @@ class _VenueSearchSheetState extends ConsumerState<_VenueSearchSheet> {
         }
         setState(() {
           _venues = page.venues;
+          _searched = q;
           _loading = false;
         });
       } catch (_) {
         if (mounted) {
           setState(() {
             _venues = [];
+            _searched = null;
             _loading = false;
           });
         }
       }
     });
+  }
+
+  Future<void> _addVenue(String name) async {
+    final city = await showDialog<String>(
+      context: context,
+      builder: (context) => _VenueCityDialog(venueName: name),
+    );
+    if (city == null || !mounted) return;
+    setState(() => _loading = true);
+    try {
+      final venue = await ref
+          .read(venueRepositoryProvider)
+          .createVenue(
+            CreateVenueRequest(
+              name: name,
+              city: city,
+              latitude: widget.position?.latitude,
+              longitude: widget.position?.longitude,
+            ),
+          );
+      if (mounted) widget.onSelect(venue.id, venue.name);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not add the venue. Please try again.'),
+          backgroundColor: AppTheme.error,
+        ),
+      );
+    }
   }
 
   @override
@@ -2284,8 +1810,16 @@ class _VenueSearchSheetState extends ConsumerState<_VenueSearchSheet> {
         Expanded(
           child: ListView.builder(
             controller: widget.scrollController,
-            itemCount: _venues.length,
+            itemCount: _venues.length + (_searched != null ? 1 : 0),
             itemBuilder: (context, index) {
+              if (index == _venues.length) {
+                return ListTile(
+                  leading: const Icon(Icons.add, color: AppTheme.voltLime),
+                  title: Text('Add "$_searched"'),
+                  subtitle: const Text("Can't see your venue? Add it."),
+                  onTap: _loading ? null : () => _addVenue(_searched!),
+                );
+              }
               final v = _venues[index];
               final loc = <String>[
                 if (v.city != null && v.city!.isNotEmpty) v.city!,
@@ -2324,6 +1858,52 @@ class _VenueSearchSheetState extends ConsumerState<_VenueSearchSheet> {
             },
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Asks which city a new venue is in, so it can be told apart from others.
+class _VenueCityDialog extends StatefulWidget {
+  const _VenueCityDialog({required this.venueName});
+
+  final String venueName;
+
+  @override
+  State<_VenueCityDialog> createState() => _VenueCityDialogState();
+}
+
+class _VenueCityDialogState extends State<_VenueCityDialog> {
+  final TextEditingController _city = TextEditingController();
+
+  @override
+  void dispose() {
+    _city.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final city = _city.text.trim();
+    if (city.isNotEmpty) Navigator.of(context).pop(city);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Add ${widget.venueName}'),
+      content: TextField(
+        controller: _city,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'City'),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(onPressed: _submit, child: const Text('Add venue')),
       ],
     );
   }

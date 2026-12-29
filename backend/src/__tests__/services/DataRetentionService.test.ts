@@ -145,6 +145,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 2 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 4 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -194,6 +195,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 0 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -242,6 +244,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 0 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -283,6 +286,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 0 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -324,6 +328,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 5 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -365,6 +370,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 0 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -406,6 +412,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 0 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -454,6 +461,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 0 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 7 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -463,7 +471,7 @@ describe('DataRetentionService', () => {
 
       expect(result.anonymizedCheckinPhotos).toBe(7);
       expect(mockClient.query).toHaveBeenCalledWith(
-        'UPDATE checkins SET photo_url = NULL, comment = NULL, review_text = NULL WHERE user_id = $1',
+        expect.stringMatching(/^UPDATE checkins SET .*image_urls = NULL.*checkin_latitude = NULL/),
         [userId]
       );
     });
@@ -495,6 +503,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 0 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -677,6 +686,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 1 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -750,6 +760,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 1 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -923,6 +934,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 0 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -974,6 +986,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 0 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request
@@ -1010,6 +1023,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 audit_logs
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 pending_photo_uploads
         .mockResolvedValueOnce({ rowCount: 0 }) // Revoke tokens
+        .mockResolvedValueOnce({ rows: [] }) // Photo URLs to delete
         .mockResolvedValueOnce({ rowCount: 0 }) // Anonymize check-in photos
         .mockResolvedValueOnce({ rowCount: 1 }) // Anonymize user
         .mockResolvedValueOnce({ rowCount: 1 }) // Update deletion request

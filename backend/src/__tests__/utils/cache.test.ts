@@ -257,9 +257,13 @@ describe('cache values and cache-aside behavior', () => {
     expect(CacheKeys.user('1')).toBe('user:1');
     expect(CacheKeys.searchVenues('  Radio   City ')).toBe('search:venues:radio city');
     expect(CacheKeys.searchBands('  The   Tests ')).toBe('search:bands:the tests');
-    expect(CacheKeys.nearbyEvents(40.7128, -74.006, 25)).toBe('events:nearby:40.71:-74.01:25');
-    expect(CacheKeys.trendingEvents(40.7128, -74.006)).toBe('events:trending:40.71:-74.01');
-    expect(CacheKeys.genreEvents('PUNK')).toBe('events:genre:punk');
+    expect(CacheKeys.nearbyEvents(40.7128, -74.006, 25, 30, 20)).toBe(
+      'events:nearby:40.71:-74.01:25:30:20'
+    );
+    expect(CacheKeys.trendingEvents(40.7128, -74.006, 50, 7, 20)).toBe(
+      'events:trending:40.71:-74.01:50:7:20'
+    );
+    expect(CacheKeys.genreEvents('PUNK', 20, 40)).toBe('events:genre:punk:20:40');
     expect(CacheTTL).toEqual({ SHORT: 60, MEDIUM: 300, LONG: 3600, DAY: 86400 });
   });
 });

@@ -8,7 +8,7 @@ import { mapDbUserToUser, sanitizeUserForClient } from '../utils/dbMappers';
 import { PoolClient } from 'pg';
 import crypto from 'crypto';
 import logger from '../utils/logger';
-import { clientStatusError } from '../utils/errors';
+import { BadRequestError, clientStatusError, ForbiddenError } from '../utils/errors';
 import { getRedis } from '../utils/redisRateLimiter';
 
 /**
@@ -228,7 +228,7 @@ export class SocialAuthService {
       }
 
       if (!user.isActive) {
-        throw new Error('Account is deactivated');
+        throw new ForbiddenError('Account is deactivated');
       }
 
       return this.generateAuthResult(user, false);
@@ -242,7 +242,7 @@ export class SocialAuthService {
       // may not exist yet if the user was created via email and this is a
       // first-time Apple sign-in with no email provided).
       // If we truly have no email and no existing link, we cannot proceed.
-      throw new Error('Email is required for new social sign-in');
+      throw new BadRequestError('Email is required for new social sign-in');
     }
 
     // Check if a user with this email already exists
@@ -478,9 +478,10 @@ export class SocialAuthService {
    * Check if a username already exists using a specific database client (for transactions)
    */
   private async usernameExistsWithClient(client: PoolClient, username: string): Promise<boolean> {
-    const result = await client.query(`SELECT 1 FROM users WHERE username = $1 LIMIT 1`, [
-      username,
-    ]);
+    const result = await client.query(
+      `SELECT 1 FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+      [username]
+    );
     return result.rows.length > 0;
   }
 

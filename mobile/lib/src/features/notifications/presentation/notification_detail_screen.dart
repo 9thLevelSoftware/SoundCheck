@@ -173,6 +173,8 @@ class _NotificationContent extends StatelessWidget {
         }
         break;
       case NotificationType.showReminder:
+      case NotificationType.eventCancelled:
+      case NotificationType.eventRescheduled:
         if (notification.show != null) {
           return _RelatedShowCard(show: notification.show!);
         }
@@ -199,7 +201,10 @@ class _NotificationContent extends StatelessWidget {
       case NotificationType.friendCheckin:
         return AppTheme.hotOrange;
       case NotificationType.showReminder:
+      case NotificationType.eventRescheduled:
         return AppTheme.warning;
+      case NotificationType.eventCancelled:
+        return AppTheme.error;
       case NotificationType.newFollower:
         return AppTheme.success;
     }
@@ -217,7 +222,10 @@ class _NotificationContent extends StatelessWidget {
       case NotificationType.friendCheckin:
         return Icons.person_add;
       case NotificationType.showReminder:
+      case NotificationType.eventRescheduled:
         return Icons.event;
+      case NotificationType.eventCancelled:
+        return Icons.event_busy;
       case NotificationType.newFollower:
         return Icons.favorite;
     }
@@ -236,6 +244,10 @@ class _NotificationContent extends StatelessWidget {
         return 'Friend Check-in';
       case NotificationType.showReminder:
         return 'Show Reminder';
+      case NotificationType.eventCancelled:
+        return 'Show Cancelled';
+      case NotificationType.eventRescheduled:
+        return 'Show Rescheduled';
       case NotificationType.newFollower:
         return 'New Follower';
     }

@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/providers/providers.dart';
 import '../../../core/services/analytics_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/utils/open_link.dart';
 import '../../../shared/widgets/brand_widgets.dart';
 import 'subscription_providers.dart';
 import 'subscription_service.dart';
@@ -24,13 +24,6 @@ class _ProFeatureScreenState extends ConsumerState<ProFeatureScreen> {
   bool _isShowingPaywall = false;
   bool _isOpeningCustomerCenter = false;
   bool _isRestoring = false;
-
-  Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
 
   @override
   void initState() {
@@ -319,7 +312,8 @@ class _ProFeatureScreenState extends ConsumerState<ProFeatureScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   TextButton(
-                    onPressed: () => _launchUrl('https://soundcheck.app/terms'),
+                    onPressed: () =>
+                        openLink(context, 'https://soundcheck.app/terms'),
                     child: const Text(
                       'Terms of Service',
                       style: TextStyle(fontSize: 14),
@@ -331,7 +325,7 @@ class _ProFeatureScreenState extends ConsumerState<ProFeatureScreen> {
                   ),
                   TextButton(
                     onPressed: () =>
-                        _launchUrl('https://soundcheck.app/privacy'),
+                        openLink(context, 'https://soundcheck.app/privacy'),
                     child: const Text(
                       'Privacy Policy',
                       style: TextStyle(fontSize: 14),

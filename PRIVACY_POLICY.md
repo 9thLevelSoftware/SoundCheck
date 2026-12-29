@@ -273,7 +273,7 @@ If you have questions, concerns, or requests regarding this Privacy Policy or ou
 
 **Email:** privacy@soundcheck.app
 **Support:** support@soundcheck.app
-**Website:** [Coming Soon]
+**Website:** https://soundcheck.app
 
 **Mailing Address:**
 SoundCheck

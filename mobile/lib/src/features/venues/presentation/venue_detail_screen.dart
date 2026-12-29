@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/providers.dart';
+import '../../../shared/utils/open_link.dart';
 import '../../../shared/widgets/brand_widgets.dart';
 import '../domain/venue.dart';
 import '../../checkins/presentation/providers/checkin_providers.dart';
@@ -316,7 +316,7 @@ class _MapStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: _openInMaps,
+      onTap: () => _openInMaps(context),
       child: Container(
         height: 80,
         margin: const EdgeInsets.all(16),
@@ -391,7 +391,7 @@ class _MapStrip extends StatelessWidget {
     return parts.join(', ');
   }
 
-  Future<void> _openInMaps() async {
+  Future<void> _openInMaps(BuildContext context) async {
     String query;
     if (venue.latitude != null && venue.longitude != null) {
       query = '${venue.latitude},${venue.longitude}';
@@ -401,12 +401,10 @@ class _MapStrip extends StatelessWidget {
       return;
     }
 
-    final uri = Uri.parse(
+    await openLink(
+      context,
       'https://www.google.com/maps/search/?api=1&query=$query',
     );
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
   }
 }
 
@@ -714,15 +712,7 @@ class _UpcomingEventItem extends StatelessWidget {
               // Tickets button if URL available
               if (event.ticketUrl != null)
                 GestureDetector(
-                  onTap: () async {
-                    final uri = Uri.parse(event.ticketUrl!);
-                    if (await canLaunchUrl(uri)) {
-                      await launchUrl(
-                        uri,
-                        mode: LaunchMode.externalApplication,
-                      );
-                    }
-                  },
+                  onTap: () => openLink(context, event.ticketUrl!),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,

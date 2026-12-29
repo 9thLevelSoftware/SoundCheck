@@ -323,7 +323,7 @@ describe('EventSyncOrchestrator provider and idempotency behavior', () => {
         return { rows: [{ id: 'event-1', status: 'cancelled', is_new: false }] };
       }
       if (sql.includes('INSERT INTO event_lineup')) return { rows: [], rowCount: 1 };
-      if (sql.includes('SELECT DISTINCT user_id FROM checkins')) {
+      if (sql.includes('SELECT user_id FROM checkins')) {
         return { rows: [{ user_id: 'user-1' }, { user_id: 'user-2' }] };
       }
       throw new Error(`Unexpected query: ${sql}`);
@@ -336,7 +336,7 @@ describe('EventSyncOrchestrator provider and idempotency behavior', () => {
       userId: 'user-1',
       type: 'event_cancelled',
       title: 'Event cancelled',
-      message: 'An event you checked in to has been cancelled.',
+      message: 'A show you are going to has been cancelled.',
       eventId: 'event-1',
     });
   });
@@ -355,7 +355,7 @@ describe('EventSyncOrchestrator provider and idempotency behavior', () => {
         return { rows: [{ id: 'event-1', status: 'rescheduled', is_new: false }] };
       }
       if (sql.includes('INSERT INTO event_lineup')) return { rows: [] };
-      if (sql.includes('SELECT DISTINCT user_id FROM checkins')) {
+      if (sql.includes('SELECT user_id FROM checkins')) {
         return { rows: [{ user_id: 'user-1' }, { user_id: 'user-2' }] };
       }
       throw new Error(`Unexpected query: ${sql}`);

@@ -1,6 +1,8 @@
 import Database from '../config/database';
+import { BlockService } from './BlockService';
 import { Band, Venue, Event, SearchResults, SearchUserResult } from '../types';
 import { EventService } from './EventService';
+import { upcomingEventSQL } from '../utils/eventDates';
 
 /**
  * SearchService: Unified full-text search across bands, venues, and events.
@@ -15,6 +17,7 @@ import { EventService } from './EventService';
  */
 export class SearchService {
   private db = Database.getInstance();
+  private blockService = new BlockService();
   private eventService = new EventService();
 
   /**
@@ -26,7 +29,7 @@ export class SearchService {
    */
   async search(
     query: string,
-    options?: { types?: ('band' | 'venue' | 'event' | 'user')[]; limit?: number }
+    options?: { types?: ('band' | 'venue' | 'event' | 'user')[]; limit?: number; viewerId?: string }
   ): Promise<SearchResults> {
     const types = options?.types ?? ['band', 'venue', 'event'];
     const limit = Math.min(options?.limit ?? 10, 50);
@@ -35,7 +38,7 @@ export class SearchService {
       types.includes('band') ? this.searchBands(query, limit) : [],
       types.includes('venue') ? this.searchVenues(query, limit) : [],
       types.includes('event') ? this.searchEvents(query, limit) : [],
-      types.includes('user') ? this.searchUsers(query, limit) : [],
+      types.includes('user') ? this.searchUsers(query, limit, options?.viewerId) : [],
     ]);
 
     const result: SearchResults = { bands, venues, events };
@@ -132,8 +135,9 @@ export class SearchService {
       WITH fts_results AS (
         SELECT e.id
         FROM events e
+        JOIN venues v ON e.venue_id = v.id
         WHERE e.search_vector @@ websearch_to_tsquery('english', $1)
-          AND e.event_date >= CURRENT_DATE
+          AND ${upcomingEventSQL()}
           AND e.is_cancelled = FALSE
         ORDER BY ts_rank(e.search_vector, websearch_to_tsquery('english', $1)) DESC
         LIMIT $2
@@ -144,7 +148,7 @@ export class SearchService {
         JOIN venues v ON e.venue_id = v.id
         WHERE (similarity(COALESCE(e.event_name, ''), $1) > 0.3
                OR similarity(v.name, $1) > 0.3)
-          AND e.event_date >= CURRENT_DATE
+          AND ${upcomingEventSQL()}
           AND e.is_cancelled = FALSE
           AND e.id NOT IN (SELECT id FROM fts_results)
         ORDER BY GREATEST(
@@ -181,7 +185,11 @@ export class SearchService {
    * Search users using ILIKE on username, first_name, last_name.
    * Exact username matches rank first, then prefix matches, then partial matches.
    */
-  private async searchUsers(query: string, limit: number): Promise<SearchUserResult[]> {
+  private async searchUsers(
+    query: string,
+    limit: number,
+    viewerId?: string
+  ): Promise<SearchUserResult[]> {
     const searchTerm = `%${query.toLowerCase()}%`;
     const exactTerm = query.toLowerCase();
     const prefixTerm = `${query.toLowerCase()}%`;
@@ -198,6 +206,7 @@ export class SearchService {
              OR LOWER(u.first_name) LIKE $1
              OR LOWER(u.last_name) LIKE $1
              OR LOWER(COALESCE(u.first_name || ' ' || u.last_name, '')) LIKE $1)
+        ${viewerId ? this.blockService.getBlockFilterSQL(viewerId, 'u.id') : ''}
       ORDER BY
         CASE WHEN LOWER(u.username) = $3 THEN 0
              WHEN LOWER(u.username) LIKE $4 THEN 1

@@ -62,7 +62,7 @@
     "apple-signin-auth": "^2.0.0",
     "axios": "^1.20.0",
     "bcryptjs": "^3.0.3",
-    "bullmq": "^5.76.9",
+    "bullmq": "^6.9.4",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
@@ -75,7 +75,7 @@
     "node-pg-migrate": "^9.0.0",
     "pg": "^8.20.0",
     "resend": "^6.12.3",
-    "satori": "^0.26.0",
+    "satori": "^0.67.1",
     "winston": "^3.19.0",
     "winston-daily-rotate-file": "^5.0.0",
     "ws": "^8.21.1",
@@ -112,14 +112,15 @@
     },
     "uuid": "^11.1.1",
     "proxy-addr": "2.0.8",
-    "qs": "6.16.0",
+    "qs": "^6.16.1",
     "moment": "2.31.0",
     "fflate": "0.7.5",
     "@grpc/grpc-js": "1.14.5",
     "@fastify/busboy": "3.2.2",
-    "minimatch@10": {
-      "brace-expansion": "5.0.12"
-    }
+    "semver@7": "^7.8.6",
+    "minimatch@10": "^11.0.30",
+    "minimatch@9": "^11.0.30",
+    "glob": "^15.0.19"
   },
   "jest": {
     "testEnvironment": "node",

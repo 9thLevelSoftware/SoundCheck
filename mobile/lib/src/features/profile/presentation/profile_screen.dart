@@ -32,6 +32,12 @@ class ProfileScreen extends ConsumerStatefulWidget {
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _showMore = false;
 
+  /// January is for looking back at the year that just ended.
+  static int get _wrappedYear {
+    final now = DateTime.now();
+    return now.month == 1 ? now.year - 1 : now.year;
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
@@ -73,9 +79,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               vertical: 8,
                             ),
                             child: InkWell(
-                              onTap: () => context.push(
-                                '/wrapped/${DateTime.now().year}',
-                              ),
+                              onTap: () =>
+                                  context.push('/wrapped/$_wrappedYear'),
                               borderRadius: BorderRadius.circular(12),
                               child: Container(
                                 padding: const EdgeInsets.all(16),
@@ -113,7 +118,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            'Your ${DateTime.now().year} Wrapped',
+                                            'Your $_wrappedYear Wrapped',
                                             style: const TextStyle(
                                               color: AppTheme.textPrimary,
                                               fontSize: 16,
@@ -1428,7 +1433,7 @@ class _RecentCheckins extends ConsumerWidget {
           itemCount: checkins.length,
           itemBuilder: (context, index) {
             final checkin = checkins[index];
-            return _CheckinCard(
+            return ProfileCheckinCard(
               checkin: checkin,
               onTap: () {
                 HapticFeedbackUtil.selectionClick();
@@ -1442,8 +1447,8 @@ class _RecentCheckins extends ConsumerWidget {
   }
 }
 
-class _CheckinCard extends StatelessWidget {
-  const _CheckinCard({required this.checkin, this.onTap});
+class ProfileCheckinCard extends StatelessWidget {
+  const ProfileCheckinCard({required this.checkin, this.onTap, super.key});
 
   final CheckIn checkin;
   final VoidCallback? onTap;

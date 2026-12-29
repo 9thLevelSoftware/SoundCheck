@@ -32,6 +32,7 @@ import { buildErrorResponseForStatus } from './validate';
  */
 
 interface RateLimitConfig {
+  bucket?: string; // Counter name. Limiters with the same name share a budget.
   maxRequests: number; // Maximum number of requests
   windowMs: number; // Time window in milliseconds
   message?: string; // Custom error message
@@ -102,8 +103,12 @@ class PerUserRateLimiter {
   /**
    * Check rate limit using Redis (primary) or in-memory fallback
    */
-  async checkLimit(req: Request, config: RateLimitConfig): Promise<RateLimitResult> {
-    const key = this.getKey(req);
+  async checkLimit(
+    req: Request,
+    config: RateLimitConfig,
+    bucket: string = config.bucket ?? 'default'
+  ): Promise<RateLimitResult> {
+    const key = `${this.getKey(req)}:${bucket}`;
     const now = Date.now();
     const redis = getRedis();
 
@@ -191,7 +196,9 @@ class PerUserRateLimiter {
     }
 
     // Also clear in-memory
-    this.fallbackStore.delete(key);
+    for (const entry of this.fallbackStore.keys()) {
+      if (entry.startsWith(`${key}:`)) this.fallbackStore.delete(entry);
+    }
   }
 
   getStats(): { totalEntries: number; mode: 'redis' | 'memory' } {
@@ -216,9 +223,13 @@ const rateLimiter = new PerUserRateLimiter();
 /**
  * Create rate limiting middleware
  */
+let nextPerUserBucket = 0;
+
 export function createPerUserRateLimit(config: RateLimitConfig) {
+  // Without its own counter, 100/min of feed reads would use up a 3/min limit.
+  const bucket = config.bucket ?? `u${nextPerUserBucket++}`;
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const result = await rateLimiter.checkLimit(req, config);
+    const result = await rateLimiter.checkLimit(req, config, bucket);
 
     // Set rate limit headers
     res.setHeader('X-RateLimit-Limit', config.maxRequests.toString());
@@ -247,6 +258,7 @@ export function createPerUserRateLimit(config: RateLimitConfig) {
 export const RateLimitPresets = {
   // Strict limits for auth endpoints
   auth: {
+    bucket: 'auth',
     maxRequests: 5,
     windowMs: 15 * 60 * 1000, // 15 minutes
     message: 'Too many login attempts. Please try again in 15 minutes.',
@@ -254,6 +266,7 @@ export const RateLimitPresets = {
 
   // Medium limits for write operations
   write: {
+    bucket: 'write',
     maxRequests: 20,
     windowMs: 60 * 1000, // 1 minute
     message: 'Too many requests. Please slow down.',
@@ -261,12 +274,14 @@ export const RateLimitPresets = {
 
   // Generous limits for read operations
   read: {
+    bucket: 'read',
     maxRequests: 100,
     windowMs: 60 * 1000, // 1 minute
   },
 
   // Very strict for expensive operations
   expensive: {
+    bucket: 'expensive',
     maxRequests: 3,
     windowMs: 60 * 1000, // 1 minute
     message: 'This operation is rate limited. Please try again in a minute.',

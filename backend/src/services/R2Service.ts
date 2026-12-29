@@ -6,6 +6,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import crypto from 'crypto';
+import { BadRequestError, ServiceUnavailableError } from '../utils/errors';
 import logger from '../utils/logger';
 
 // ============================================
@@ -96,7 +97,7 @@ export class R2Service {
     contentLength?: number
   ): Promise<PresignedUploadResult> {
     if (!this.isConfigured || !this.s3) {
-      throw new Error('Photo uploads not configured');
+      throw new ServiceUnavailableError('Photo uploads are not available right now');
     }
 
     if (
@@ -105,7 +106,7 @@ export class R2Service {
       contentLength <= 0 ||
       contentLength > MAX_UPLOAD_FILE_SIZE_BYTES
     ) {
-      throw new Error(
+      throw new BadRequestError(
         `Content length must be an integer between 1 and ${MAX_UPLOAD_FILE_SIZE_BYTES} bytes (10MB)`
       );
     }
@@ -113,7 +114,7 @@ export class R2Service {
     // Validate content type
     const ext = ALLOWED_IMAGE_TYPES[contentType];
     if (!ext) {
-      throw new Error(
+      throw new BadRequestError(
         `Unsupported content type: ${contentType}. Allowed: ${Object.keys(ALLOWED_IMAGE_TYPES).join(', ')}`
       );
     }
@@ -185,6 +186,25 @@ export class R2Service {
         Key: objectKey,
       })
     );
+  }
+
+  /**
+   * Delete the object behind one of our public URLs. Other URLs (a Google
+   * avatar, a local upload) are left alone. Never throws: the row pointing at
+   * the photo is already gone, so a failure is logged and not retried here.
+   */
+  async deleteByUrl(url?: string | null): Promise<void> {
+    const prefix = `${this.publicUrl}/`;
+    if (!this.isConfigured || !url?.startsWith(prefix)) return;
+    const objectKey = url.slice(prefix.length);
+    try {
+      await this.deleteObject(objectKey);
+    } catch (error) {
+      logger.error('R2Service: Failed to delete object', {
+        objectKey,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   /**

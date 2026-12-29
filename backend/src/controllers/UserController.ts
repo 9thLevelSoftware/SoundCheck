@@ -1,4 +1,6 @@
+import fs from 'fs/promises';
 import { Request, Response } from 'express';
+import { r2Service } from '../services/R2Service';
 import { routeParams } from '../utils/requestParams';
 import { UserService } from '../services/UserService';
 import { StatsService } from '../services/StatsService';
@@ -288,7 +290,7 @@ export class UserController {
     const parsedLimit = Math.min(Math.max(parseInt(limit as string, 10) || 20, 1), 50);
     const parsedOffset = Math.max(parseInt(offset as string, 10) || 0, 0);
 
-    const result = await this.userService.searchUsers(q, parsedLimit, parsedOffset);
+    const result = await this.userService.searchUsers(q, parsedLimit, parsedOffset, req.user?.id);
 
     const response: ApiResponse = {
       success: true,
@@ -316,10 +318,11 @@ export class UserController {
       throw new BadRequestError('No image file provided');
     }
 
-    const baseUrl = process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
-    const imageUrl = `${baseUrl}/api/uploads/profiles/${req.file.filename}`;
+    const previousUrl = req.user.profileImageUrl;
+    const imageUrl = await this.storeProfileImage(req.file);
 
     await this.userService.updateProfile(req.user.id, { profileImageUrl: imageUrl });
+    void r2Service.deleteByUrl(previousUrl);
 
     res.status(200).json({
       success: true,
@@ -327,4 +330,21 @@ export class UserController {
       message: 'Profile image uploaded successfully',
     });
   });
+
+  /**
+   * Keep a profile photo in R2, which survives a deploy. The local disk is only
+   * for machines with no R2 configured.
+   */
+  private async storeProfileImage(file: NonNullable<Request['file']>): Promise<string> {
+    if (!r2Service.configured) {
+      const baseUrl = process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
+      return `${baseUrl}/api/uploads/profiles/${file.filename}`;
+    }
+    try {
+      const image = await fs.readFile(file.path);
+      return await r2Service.uploadBuffer(image, `profiles/${file.filename}`, file.mimetype);
+    } finally {
+      await fs.unlink(file.path).catch(() => undefined);
+    }
+  }
 }

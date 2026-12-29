@@ -143,8 +143,8 @@ async function verifyUncachedSatoriRender() {
   assert.equal(uploads.length, 2);
   assert.ok(uploads.every(({ buffer }) => buffer.subarray(1, 4).toString('ascii') === 'PNG'));
   assert.ok(uploads.every(({ contentType }) => contentType === 'image/png'));
-  assert.match(urls.ogUrl, /uncached-checkin-og\.png$/);
-  assert.match(urls.storiesUrl, /uncached-checkin-stories\.png$/);
+  assert.match(urls.ogUrl, /uncached-checkin-og-[0-9a-f]{16}\.png$/);
+  assert.match(urls.storiesUrl, /uncached-checkin-stories-[0-9a-f]{16}\.png$/);
 }
 
 async function main() {

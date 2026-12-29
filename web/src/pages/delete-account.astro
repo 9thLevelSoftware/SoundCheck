@@ -43,7 +43,7 @@ import GlassPanel from '../components/GlassPanel.astro';
     <GlassPanel>
       <h2 class="font-display text-xl font-bold text-chrome">Request deletion by email</h2>
       <p class="mt-2 font-body text-muted">
-        Submit the form below to open an email to our privacy team with your deletion request.
+        Fill this in to open an email to our privacy team with your deletion request.
       </p>
       <form id="delete-form" class="mt-6 space-y-4">
         <div>
@@ -71,10 +71,10 @@ import GlassPanel from '../components/GlassPanel.astro';
             class="mt-1 w-full rounded-xl border border-stroke-glass/50 bg-surface-high px-4 py-3 font-body text-chrome placeholder:text-muted focus:border-cyan focus:outline-none focus:ring-1 focus:ring-cyan"
           />
         </div>
-        <button type="submit" class="btn-neon">Submit deletion request</button>
+        <button type="submit" class="btn-neon">Write deletion request</button>
         <p class="font-body text-xs text-muted">
-          <!-- TODO: Wire to POST /api/account-deletion-request when backend endpoint is available -->
-          This opens your email client addressed to
+          This opens your email app with the request filled in. Send it from your account's address so
+          we can confirm it is you. If nothing opens, write to
           <a href="mailto:privacy@soundcheck.app" class="text-cyan hover:underline"
             >privacy@soundcheck.app</a
           >.

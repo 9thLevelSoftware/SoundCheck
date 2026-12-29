@@ -27,8 +27,11 @@ sealed class CheckIn with _$CheckIn {
     List<String>? imageUrls,
     // Event ID for the check-in
     String? eventId,
-    // Nested event data from backend
+    // Nested event data; null for a manual (band + venue) check-in
     CheckInEvent? event,
+    // Always sent, with or without an event
+    CheckInBand? band,
+    CheckInVenue? venue,
     // Populated user
     User? user,
     // Vibe tags (backend field name)
@@ -56,17 +59,9 @@ sealed class CheckIn with _$CheckIn {
     return 0;
   }
 
-  /// Get bandId from nested event structure
-  String? get bandId => event?.band?.id;
+  String? get bandId => band?.id;
 
-  /// Get venueId from nested event structure
-  String? get venueId => event?.venue?.id;
-
-  /// Get band info from nested event (simplified, not full Band object)
-  CheckInBand? get band => event?.band;
-
-  /// Get venue info from nested event (simplified, not full Venue object)
-  CheckInVenue? get venue => event?.venue;
+  String? get venueId => venue?.id;
 
   /// Get event date from nested event
   String? get eventDate => event?.eventDate;
@@ -79,8 +74,6 @@ sealed class CheckInEvent with _$CheckInEvent {
     required String id,
     String? eventDate,
     String? eventName,
-    CheckInVenue? venue,
-    CheckInBand? band,
   }) = _CheckInEvent;
 
   factory CheckInEvent.fromJson(Map<String, dynamic> json) =>

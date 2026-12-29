@@ -73,7 +73,7 @@ router.get(
  */
 router.post(
   '/google',
-  rateLimit(15 * 60 * 1000, 5), // 5 attempts per 15 minutes
+  rateLimit(15 * 60 * 1000, 60), // per IP; the provider's token is the credential
   async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
     try {
       // Validate request body
@@ -182,7 +182,7 @@ router.post(
  */
 router.post(
   '/apple',
-  rateLimit(15 * 60 * 1000, 5), // 5 attempts per 15 minutes
+  rateLimit(15 * 60 * 1000, 60), // per IP; the provider's token is the credential
   async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
     try {
       // Validate request body

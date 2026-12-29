@@ -1,4 +1,8 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+
+import '../error/failures.dart';
+import 'crash_reporting_service.dart';
 
 /// Service for handling application logging
 /// Replaces direct print/debugPrint calls
@@ -29,6 +33,10 @@ class LogService {
       if (error != null) debugPrint('Error: $error');
       if (stackTrace != null) debugPrint('Stack: $stackTrace');
     }
-    // TODO: Integrate with Crashlytics/Sentry here
+    // Failed requests and expected failures are not crashes, and a request can
+    // carry personal data, so only unexpected errors are reported.
+    if (error != null && error is! DioException && error is! Failure) {
+      CrashReportingService.captureException(error, stackTrace);
+    }
   }
 }

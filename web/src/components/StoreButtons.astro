@@ -6,30 +6,35 @@ interface Props {
 
 const { size = 'default', class: className = '' } = Astro.props;
 
-const playUrl = 'https://play.google.com/store/apps/details?id=com.soundcheck.app';
-const appStoreUrl = 'https://apps.apple.com/app/soundcheck/id000000000';
+// Set these at build time once each listing is live. Until then the page says
+// "coming soon" instead of linking to a listing that does not exist.
+const playUrl = import.meta.env.PUBLIC_PLAY_STORE_URL;
+const appStoreUrl = import.meta.env.PUBLIC_APP_STORE_URL;
 
 // Normalized PNGs from scripts/optimize-store-badges.mjs (same 48px source height).
 const badgeClass = size === 'large' ? 'h-12 w-auto' : 'h-10 w-auto';
+const stores = [
+  { url: playUrl, image: '/store/google-play.png', alt: 'Get it on Google Play' },
+  { url: appStoreUrl, image: '/store/app-store.png', alt: 'Download on the App Store' },
+].filter((store) => store.url);
 ---
 
 <div class={`flex flex-wrap items-center gap-4 ${className}`}>
-  <a href={playUrl} target="_blank" rel="noopener noreferrer" class="transition opacity-90 hover:opacity-100">
-    <img
-      src="/store/google-play.png"
-      alt="Get it on Google Play"
-      class={badgeClass}
-      loading="lazy"
-      decoding="async"
-    />
-  </a>
-  <a href={appStoreUrl} target="_blank" rel="noopener noreferrer" class="transition opacity-90 hover:opacity-100">
-    <img
-      src="/store/app-store.png"
-      alt="Download on the App Store"
-      class={badgeClass}
-      loading="lazy"
-      decoding="async"
-    />
-  </a>
+  {
+    stores.map((store) => (
+      <a
+        href={store.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="transition opacity-90 hover:opacity-100"
+      >
+        <img src={store.image} alt={store.alt} class={badgeClass} loading="lazy" decoding="async" />
+      </a>
+    ))
+  }
+  {
+    stores.length === 0 && (
+      <p class="font-body text-silver">Coming soon to iPhone and Android.</p>
+    )
+  }
 </div>

@@ -67,7 +67,18 @@ class ProfileRepository {
   Future<Either<Failure, String>> uploadProfileImage(String filePath) async {
     try {
       final formData = FormData.fromMap({
-        'image': await MultipartFile.fromFile(filePath),
+        // The API accepts this field name and only typed image parts
+        'profileImage': await MultipartFile.fromFile(
+          filePath,
+          contentType: DioMediaType.parse(switch (filePath
+              .split('.')
+              .last
+              .toLowerCase()) {
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            _ => 'image/jpeg',
+          }),
+        ),
       });
       final response = await _dioClient.post(
         '${ApiConfig.auth}/me/profile-image',

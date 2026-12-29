@@ -10,7 +10,7 @@ const venueController = new VenueController();
 const eventController = new EventController();
 
 // Rate limiting
-const generalRateLimit = rateLimit(15 * 60 * 1000, 100); // 100 requests per 15 minutes
+const generalRateLimit = rateLimit(15 * 60 * 1000, 300); // per user when signed in, else per IP
 const createRateLimit = rateLimit(15 * 60 * 1000, 10); // 10 create requests per 15 minutes
 
 // --- Zod validation schemas ---

@@ -4,9 +4,11 @@ import {
   setCache,
   incrementCacheVersion,
   getCacheVersion,
+  viewerCacheScope,
   CacheTTL,
 } from '../utils/cache';
 import { BlockService } from './BlockService';
+import { currentEventSQL, notFinishedEventSQL } from '../utils/eventDates';
 import logger from '../utils/logger';
 
 // ============================================
@@ -19,9 +21,11 @@ export interface FeedItem {
   userId: string;
   username: string;
   userAvatarUrl: string | null;
-  eventId: string;
+  eventId: string | null; // null for a manual (band + venue) check-in
   eventName: string;
   venueName: string;
+  eventDate: string | null;
+  commentPreview: string | null;
   photoUrl: string | null;
   createdAt: string;
   hasBadgeEarned: boolean;
@@ -99,7 +103,8 @@ export class FeedService {
    */
   async getFriendsFeed(userId: string, cursor?: string, limit: number = 20): Promise<FeedPage> {
     const version = await getCacheVersion(this.getUserFeedVersionScope(userId));
-    const cacheKey = `feed:friends:${userId}:v${version}:${cursor || 'head'}`;
+    const viewerVersion = await getCacheVersion(viewerCacheScope(userId));
+    const cacheKey = `feed:friends:${userId}:v${version}.${viewerVersion}:${cursor || 'head'}`;
 
     const cached = await getCache<FeedPage>(cacheKey);
     if (cached) return cached;
@@ -114,10 +119,12 @@ export class FeedService {
         c.user_id,
         c.event_id,
         c.created_at,
-        c.photo_url,
+        COALESCE(c.photo_url, c.image_urls[1]) AS photo_url,
+        c.review_text,
         u.username,
         u.profile_image_url AS user_avatar_url,
-        e.event_name,
+        COALESCE(e.event_name, b.name) AS event_name,
+        e.event_date,
         v.name AS venue_name,
         c.toast_count,
         c.comment_count,
@@ -135,7 +142,8 @@ export class FeedService {
       JOIN user_followers uf ON c.user_id = uf.following_id
       JOIN users u ON c.user_id = u.id
       LEFT JOIN events e ON c.event_id = e.id
-      LEFT JOIN venues v ON e.venue_id = v.id
+      LEFT JOIN venues v ON v.id = COALESCE(e.venue_id, c.venue_id)
+      LEFT JOIN bands b ON c.band_id = b.id
       WHERE uf.follower_id = $1
         AND (c.is_hidden IS NOT TRUE)
         ${this.blockService.getBlockFilterSQL(userId, 'c.user_id')}
@@ -185,8 +193,9 @@ export class FeedService {
     limit: number = 20
   ): Promise<FeedPage> {
     const version = await getCacheVersion(this.getEventFeedVersionScope(eventId));
+    const viewerVersion = userId ? await getCacheVersion(viewerCacheScope(userId)) : 0;
     const cacheKey = userId
-      ? `feed:event:${eventId}:v${version}:${userId}:${cursor || 'head'}`
+      ? `feed:event:${eventId}:v${version}:${userId}.${viewerVersion}:${cursor || 'head'}`
       : `feed:event:${eventId}:v${version}:${cursor || 'head'}`;
 
     const cached = await getCache<FeedPage>(cacheKey);
@@ -216,10 +225,12 @@ export class FeedService {
         c.user_id,
         c.event_id,
         c.created_at,
-        c.photo_url,
+        COALESCE(c.photo_url, c.image_urls[1]) AS photo_url,
+        c.review_text,
         u.username,
         u.profile_image_url AS user_avatar_url,
-        e.event_name,
+        COALESCE(e.event_name, b.name) AS event_name,
+        e.event_date,
         v.name AS venue_name,
         c.toast_count,
         c.comment_count,
@@ -233,7 +244,8 @@ export class FeedService {
       FROM checkins c
       JOIN users u ON c.user_id = u.id
       LEFT JOIN events e ON c.event_id = e.id
-      LEFT JOIN venues v ON e.venue_id = v.id
+      LEFT JOIN venues v ON v.id = COALESCE(e.venue_id, c.venue_id)
+      LEFT JOIN bands b ON c.band_id = b.id
       WHERE c.event_id = $1
         AND (c.is_hidden IS NOT TRUE)
         ${blockFilter}
@@ -284,7 +296,8 @@ export class FeedService {
    */
   async getGlobalFeed(userId: string, cursor?: string, limit: number = 20): Promise<FeedPage> {
     const version = await getCacheVersion(this.getGlobalFeedVersionScope());
-    const cacheKey = `feed:global:v${version}:${userId}:${cursor || 'head'}`;
+    const viewerVersion = await getCacheVersion(viewerCacheScope(userId));
+    const cacheKey = `feed:global:v${version}:${userId}.${viewerVersion}:${cursor || 'head'}`;
 
     const cached = await getCache<FeedPage>(cacheKey);
     if (cached) return cached;
@@ -299,10 +312,12 @@ export class FeedService {
         c.user_id,
         c.event_id,
         c.created_at,
-        c.photo_url,
+        COALESCE(c.photo_url, c.image_urls[1]) AS photo_url,
+        c.review_text,
         u.username,
         u.profile_image_url AS user_avatar_url,
-        e.event_name,
+        COALESCE(e.event_name, b.name) AS event_name,
+        e.event_date,
         v.name AS venue_name,
         c.toast_count,
         c.comment_count,
@@ -319,7 +334,8 @@ export class FeedService {
       FROM checkins c
       JOIN users u ON c.user_id = u.id
       LEFT JOIN events e ON c.event_id = e.id
-      LEFT JOIN venues v ON e.venue_id = v.id
+      LEFT JOIN venues v ON v.id = COALESCE(e.venue_id, c.venue_id)
+      LEFT JOIN bands b ON c.band_id = b.id
       WHERE (c.is_hidden IS NOT TRUE)
         ${this.blockService.getBlockFilterSQL(userId, 'c.user_id')}
         ${cursorClause}
@@ -359,12 +375,12 @@ export class FeedService {
 
   /**
    * Get "Happening Now": friends checked in to events happening today,
-   * grouped by event. Uses event end_time / start_time + 4h / event_date + 1 day
-   * for expiry. Cache 30s TTL (shorter for live data).
+   * grouped by event. Expiry follows the venue's clock (see notFinishedEventSQL). Cache 30s TTL (shorter for live data).
    */
   async getHappeningNow(userId: string): Promise<HappeningNowGroup[]> {
     const version = await getCacheVersion(this.getHappeningVersionScope(userId));
-    const cacheKey = `feed:happening:${userId}:v${version}`;
+    const viewerVersion = await getCacheVersion(viewerCacheScope(userId));
+    const cacheKey = `feed:happening:${userId}:v${version}.${viewerVersion}`;
 
     const cached = await getCache<HappeningNowGroup[]>(cacheKey);
     if (cached) return cached;
@@ -388,15 +404,11 @@ export class FeedService {
       JOIN venues v ON e.venue_id = v.id
       JOIN users u ON c.user_id = u.id
       JOIN user_followers uf ON c.user_id = uf.following_id AND uf.follower_id = $1
-      WHERE e.event_date = CURRENT_DATE
+      WHERE ${currentEventSQL()}
         AND (c.is_hidden IS NOT TRUE)
+        AND e.is_cancelled = FALSE
         ${this.blockService.getBlockFilterSQL(userId, 'c.user_id')}
-        AND c.created_at >= CURRENT_DATE::timestamptz
-        AND NOW() < COALESCE(
-          (e.event_date::date || ' ' || e.end_time)::timestamptz + INTERVAL '1 hour',
-          (e.event_date::date || ' ' || e.start_time)::timestamptz + INTERVAL '4 hours',
-          (e.event_date + INTERVAL '1 day')::timestamptz
-        )
+        AND ${notFinishedEventSQL()}
       GROUP BY e.id, e.event_name, v.name
       ORDER BY MAX(c.created_at) DESC
     `;
@@ -462,8 +474,9 @@ export class FeedService {
         `SELECT COUNT(*)::int AS cnt
          FROM checkins c
          JOIN events e ON c.event_id = e.id
+         JOIN venues v ON e.venue_id = v.id
          JOIN user_followers uf ON c.user_id = uf.following_id AND uf.follower_id = $1
-         WHERE e.event_date = CURRENT_DATE
+         WHERE ${currentEventSQL()}
            AND c.created_at > $2
            AND (c.is_hidden IS NOT TRUE)`,
         [userId, cursors.happening_now]
@@ -555,9 +568,11 @@ export class FeedService {
       userId: row.user_id,
       username: row.username,
       userAvatarUrl: row.user_avatar_url || null,
-      eventId: row.event_id,
+      eventId: row.event_id || null,
       eventName: row.event_name || 'Unnamed Event',
       venueName: row.venue_name || 'Unknown Venue',
+      eventDate: row.event_date || null,
+      commentPreview: row.review_text ? String(row.review_text).slice(0, 140) : null,
       photoUrl: row.photo_url || null,
       createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
       hasBadgeEarned: row.has_badge_earned === true || row.has_badge_earned === 't',

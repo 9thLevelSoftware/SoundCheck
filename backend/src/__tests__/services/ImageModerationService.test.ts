@@ -17,7 +17,19 @@ jest.mock('@google-cloud/vision', () => ({
 }));
 
 describe('ImageModerationService', () => {
+  afterAll(() => {
+    delete process.env.GOOGLE_VISION_CREDENTIALS_JSON;
+  });
+
+  it('does not scan without credentials', async () => {
+    delete process.env.GOOGLE_VISION_CREDENTIALS_JSON;
+    const result = await new ImageModerationService().scanImage('https://cdn.example.com/a.jpg');
+    expect(result.isFlagged).toBe(false);
+    expect(mockSafeSearchDetection).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
+    process.env.GOOGLE_VISION_CREDENTIALS_JSON = '{}';
     jest.clearAllMocks();
     mockSafeSearchDetection.mockReset();
   });

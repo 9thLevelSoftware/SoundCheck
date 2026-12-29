@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { Pool, types } from 'pg';
 import { DatabaseConfig } from '../types';
 import logger from '../utils/logger';
 
@@ -8,6 +8,11 @@ import logger from '../utils/logger';
  *
  * @returns SSL configuration object or false to disable SSL
  */
+// DATE columns are calendar dates with no time zone. pg's default turns them into
+// a local-midnight Date, which then serializes as an instant and can display as
+// the day before on a phone west of UTC. Keep them as 'YYYY-MM-DD'.
+types.setTypeParser(types.builtins.DATE, (value: string) => value);
+
 export function getSSLConfig(): false | { rejectUnauthorized: boolean } {
   const dbSSL = process.env.DB_SSL?.toLowerCase();
 

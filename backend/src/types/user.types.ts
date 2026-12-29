@@ -89,6 +89,7 @@ export interface UserBlock {
   blockerId: string;
   blockedId: string;
   createdAt: string;
+  blockedUser?: { id: string; username: string; profileImageUrl?: string | null };
 }
 
 // Password reset

@@ -173,7 +173,7 @@ class PushNotificationService {
           if (generation != _sessionGeneration) return;
         }
         _currentToken = token;
-        LogService.i('FCM token obtained: ${token.substring(0, 20)}...');
+        LogService.i('FCM token obtained');
       }
 
       // Listen for token refresh

@@ -11,7 +11,12 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/brand_widgets.dart';
 import '../../reporting/presentation/widgets/report_bottom_sheet.dart';
 import '../domain/checkin.dart';
+import '../../events/presentation/event_detail_screen.dart'
+    show eventDetailProvider;
+import '../../feed/presentation/providers/feed_providers.dart';
 import '../domain/checkin_comment.dart';
+import '../domain/nearby_event.dart';
+import 'checkin_extras.dart';
 import 'providers/checkin_providers.dart';
 
 /// CheckInDetailScreen - Shows full details of a single check-in
@@ -161,9 +166,98 @@ class _CheckInDetailScreenState extends ConsumerState<CheckInDetailScreen> {
     SharePlus.instance.share(
       ShareParams(
         text:
-            '$userName checked in to $bandName at $venueName! Check it out on SoundCheck.',
+            '$userName checked in to $bandName at $venueName! '
+            'https://soundcheck-app.up.railway.app/share/c/${checkIn.id}',
         subject: 'Check-in on SoundCheck',
       ),
+    );
+  }
+
+  /// Ratings and photos for the user's own check-in.
+  Future<void> _showExtras(CheckIn checkIn) async {
+    final eventId = checkIn.eventId;
+    var lineup = <NearbyEventLineup>[];
+    if (eventId != null) {
+      try {
+        lineup = (await ref.read(eventDetailProvider(eventId).future)).bands;
+      } catch (_) {
+        // Fall back to the check-in's own band
+      }
+    }
+    final band = checkIn.band;
+    if (lineup.isEmpty && band != null) {
+      lineup = [
+        NearbyEventLineup(
+          bandId: band.id,
+          isHeadliner: true,
+          band: NearbyEventBand(id: band.id, name: band.name),
+        ),
+      ];
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: CheckinExtras(
+            checkinId: checkIn.id,
+            lineup: lineup,
+            venueName: checkIn.venue?.name,
+            photoCount: checkIn.imageUrls?.length ?? 0,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(CheckIn checkIn) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this check-in?'),
+        content: const Text(
+          'Its ratings, photos, toasts and comments go with it. '
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: AppTheme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final result = await ref
+        .read(checkInRepositoryProvider)
+        .deleteCheckIn(checkIn.id);
+    if (!mounted) return;
+    result.fold(
+      (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not delete the check-in. ${failure.message}'),
+          backgroundColor: AppTheme.error,
+        ),
+      ),
+      (_) {
+        ref.invalidate(globalFeedProvider);
+        ref.invalidate(friendsFeedProvider);
+        ref.invalidate(userCheckInsProvider(checkIn.userId));
+        ref.invalidate(nearbyEventsProvider);
+        // Opened from a link there is nothing underneath to go back to
+        context.canPop() ? context.pop() : context.go('/feed');
+      },
     );
   }
 
@@ -191,7 +285,31 @@ class _CheckInDetailScreenState extends ConsumerState<CheckInDetailScreen> {
                     tooltip: 'Share',
                     onPressed: () => _handleShare(checkIn),
                   ),
-                  if (!isOwnContent)
+                  if (isOwnContent)
+                    PopupMenuButton<String>(
+                      icon: const Icon(
+                        Icons.more_vert,
+                        color: AppTheme.textSecondary,
+                      ),
+                      onSelected: (value) => switch (value) {
+                        'edit' => _showExtras(checkIn),
+                        _ => _confirmDelete(checkIn),
+                      },
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Add ratings or photos'),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            'Delete check-in',
+                            style: TextStyle(color: AppTheme.error),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
                     PopupMenuButton<String>(
                       icon: const Icon(
                         Icons.more_vert,

@@ -1,16 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'settings_provider.dart';
 import 'providers/profile_providers.dart';
 import '../../../core/services/log_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/providers.dart';
 import '../../../core/utils/app_info.dart';
+import '../../../shared/utils/open_link.dart';
 import '../../../shared/widgets/brand_widgets.dart';
 import '../../../shared/widgets/error_state_widget.dart';
+
+/// When the account is due to be deleted, or null if no deletion is pending.
+final pendingDeletionProvider = FutureProvider.autoDispose<DateTime?>((
+  ref,
+) async {
+  final result = await ref.watch(accountRepositoryProvider).getDeletionStatus();
+  return result.fold((_) => null, (request) {
+    if (request?['status'] != 'pending') return null;
+    return DateTime.tryParse(
+      request?['scheduledFor'] as String? ?? '',
+    )?.toLocal();
+  });
+});
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -33,11 +47,19 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+  Future<void> _cancelDeletion(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await ref.read(accountRepositoryProvider).cancelDeletion();
+    ref.invalidate(pendingDeletionProvider);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          result.isRight()
+              ? 'Your account will not be deleted'
+              : 'Could not cancel the deletion. Please try again.',
+        ),
+      ),
+    );
   }
 
   @override
@@ -126,7 +148,7 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.privacy_tip_outlined),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
-                    _launchUrl('https://soundcheck.app/privacy');
+                    openLink(context, 'https://soundcheck.app/privacy');
                   },
                 ),
                 _SettingsTile(
@@ -134,7 +156,7 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.description_outlined),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
-                    _launchUrl('https://soundcheck.app/terms');
+                    openLink(context, 'https://soundcheck.app/terms');
                   },
                 ),
                 _SettingsTile(
@@ -184,23 +206,35 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.support_agent_outlined),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
-                    _launchUrl('mailto:support@soundcheck.app');
+                    openLink(context, 'mailto:support@soundcheck.app');
                   },
                 ),
                 const Divider(),
 
                 // Account Section
                 const _SectionHeader(title: 'Account'),
-                _SettingsTile(
-                  title: 'Delete Account',
-                  subtitle: 'Permanently remove your account and data',
-                  leading: const Icon(
-                    Icons.delete_forever,
-                    color: AppTheme.error,
+                if (ref.watch(pendingDeletionProvider).value
+                    case final deletionDate?)
+                  _SettingsTile(
+                    title: 'Keep my account',
+                    subtitle:
+                        'Set to be deleted on '
+                        '${DateFormat.yMMMMd().format(deletionDate)}. '
+                        'Tap to cancel.',
+                    leading: const Icon(Icons.restore),
+                    onTap: () => _cancelDeletion(context, ref),
+                  )
+                else
+                  _SettingsTile(
+                    title: 'Delete Account',
+                    subtitle: 'Permanently remove your account and data',
+                    leading: const Icon(
+                      Icons.delete_forever,
+                      color: AppTheme.error,
+                    ),
+                    textColor: AppTheme.error,
+                    onTap: () => _showDeleteAccountDialog(context, ref),
                   ),
-                  textColor: AppTheme.error,
-                  onTap: () => _showDeleteAccountDialog(context, ref),
-                ),
                 _SettingsTile(
                   title: 'Logout',
                   leading: const Icon(Icons.logout, color: AppTheme.error),
@@ -253,9 +287,9 @@ class SettingsScreen extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: const Text('Delete Account?'),
         content: const Text(
-          'Your account will be deactivated immediately and permanently '
-          'deleted after 30 days. During this period, you can cancel by '
-          'logging back in.\n\nThis action cannot be undone after 30 days.',
+          'You will be signed out now, and your account and data will be '
+          'permanently deleted in 30 days. Until then you can sign in and '
+          'cancel from Settings.\n\nAfter 30 days this cannot be undone.',
         ),
         actions: [
           TextButton(

@@ -182,7 +182,7 @@ We are not responsible for user-generated content and have no obligation to moni
 
 Your use of SoundCheck is subject to our Privacy Policy, which is incorporated into these Terms by reference. Please review our Privacy Policy to understand our data practices.
 
-**Privacy Policy Link:** [Available in App Settings]
+**Privacy Policy Link:** https://soundcheck.app/privacy
 
 ## 8. Third-Party Services and Links
 

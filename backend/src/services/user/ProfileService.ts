@@ -10,9 +10,10 @@
  */
 
 import Database from '../../config/database';
+import { BlockService } from '../BlockService';
 import { User } from '../../types';
 import { mapDbUserToUser, camelToSnakeCase } from '../../utils/dbMappers';
-import { BadRequestError } from '../../utils/errors';
+import { BadRequestError, ConflictError, NotFoundError } from '../../utils/errors';
 
 export interface SearchUserResult {
   id: string;
@@ -77,6 +78,7 @@ export class ProfileService {
    */
   async updateProfile(userId: string, updateData: Partial<User>): Promise<User> {
     const allowedFields = [
+      'username',
       'firstName',
       'lastName',
       'bio',
@@ -101,6 +103,16 @@ export class ProfileService {
       throw new BadRequestError('No valid fields to update');
     }
 
+    if (updateData.username) {
+      const taken = await this.db.query(
+        'SELECT 1 FROM users WHERE LOWER(username) = LOWER($1) AND id <> $2',
+        [updateData.username, userId]
+      );
+      if (taken.rows.length > 0) {
+        throw new ConflictError('That username is taken');
+      }
+    }
+
     values.push(userId);
     const query = `
       UPDATE users 
@@ -114,7 +126,7 @@ export class ProfileService {
     const result = await this.db.query(query, values);
 
     if (result.rows.length === 0) {
-      throw new Error('User not found or inactive');
+      throw new NotFoundError('User not found or inactive');
     }
 
     return mapDbUserToUser(result.rows[0]);
@@ -169,7 +181,8 @@ export class ProfileService {
   async searchUsers(
     query: string,
     limit: number = 20,
-    offset: number = 0
+    offset: number = 0,
+    viewerId?: string
   ): Promise<SearchUsersResponse> {
     const searchTerm = `%${query.toLowerCase()}%`;
     const exactTerm = query.toLowerCase();
@@ -185,6 +198,7 @@ export class ProfileService {
               OR LOWER(first_name) LIKE $1
               OR LOWER(last_name) LIKE $1
               OR LOWER(COALESCE(first_name || ' ' || last_name, '')) LIKE $1)
+         ${viewerId ? new BlockService().getBlockFilterSQL(viewerId, 'users.id') : ''}
        ORDER BY
          CASE WHEN LOWER(username) = $4 THEN 0
               WHEN LOWER(username) LIKE $5 THEN 1

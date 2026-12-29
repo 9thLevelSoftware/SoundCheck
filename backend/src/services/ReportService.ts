@@ -14,15 +14,19 @@ import { mapDbRowToReport } from '../utils/dbMappers';
 import { moderationQueue } from '../jobs/moderationQueue';
 import { QueueContracts } from '../jobs/queueContracts';
 import { logInfo } from '../utils/logger';
+import { ConflictError, NotFoundError, BadRequestError } from '../utils/errors';
 import { BlockService } from './BlockService';
+import { ModerationService } from './ModerationService';
 
 export class ReportService {
   private db: Database;
   private blockService: BlockService;
+  private moderationService: ModerationService;
 
   constructor(db?: Database) {
     this.db = db || Database.getInstance();
     this.blockService = new BlockService(db);
+    this.moderationService = new ModerationService(db);
   }
 
   /**
@@ -65,6 +69,8 @@ export class ReportService {
         reason: data.reason,
       });
 
+      await this.moderationService.queueReport(data.contentType, data.contentId, report.id);
+
       // If this is a photo report, enqueue a SafeSearch scan job
       if (data.contentType === 'photo' && contentInfo.imageUrl && moderationQueue) {
         await moderationQueue.add(QueueContracts.imageModeration.jobs.scanImage, {
@@ -84,9 +90,7 @@ export class ReportService {
     } catch (error: any) {
       // Handle UNIQUE constraint violation (duplicate report)
       if (error.code === '23505' && error.constraint?.includes('reporter_id')) {
-        throw Object.assign(new Error('You have already reported this content'), {
-          statusCode: 409,
-        });
+        throw new ConflictError('You have already reported this content');
       }
       throw error;
     }
@@ -167,15 +171,13 @@ export class ReportService {
         query = `SELECT id AS user_id FROM users WHERE id = $1`;
         break;
       default:
-        throw Object.assign(new Error(`Invalid content type: ${contentType}`), { statusCode: 400 });
+        throw new BadRequestError(`Invalid content type: ${contentType}`);
     }
 
     const result = await this.db.query(query, [contentId]);
 
     if (result.rows.length === 0) {
-      throw Object.assign(new Error(`Content not found: ${contentType} ${contentId}`), {
-        statusCode: 404,
-      });
+      throw new NotFoundError(`Content not found: ${contentType} ${contentId}`);
     }
 
     const row = result.rows[0];
