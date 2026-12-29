@@ -101,6 +101,7 @@ export class CheckinToastService {
         FROM toasts t
         LEFT JOIN users u ON t.user_id = u.id
         WHERE t.checkin_id = $1
+          ${this.blockService.getBlockFilterSQL(currentUserId, 't.user_id')}
         ORDER BY t.created_at DESC
       `;
 
@@ -177,6 +178,7 @@ export class CheckinToastService {
         LEFT JOIN users u ON c.user_id = u.id
         WHERE c.checkin_id = $1
           AND (c.is_hidden IS NOT TRUE)
+          ${this.blockService.getBlockFilterSQL(currentUserId, 'c.user_id')}
         ORDER BY c.created_at ASC
       `;
 
