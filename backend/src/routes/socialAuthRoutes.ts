@@ -4,7 +4,8 @@ import { OAuthStateError, SocialAuthService } from '../services/SocialAuthServic
 import { AuditService } from '../services/AuditService';
 import { ApiResponse } from '../types';
 import { logError, logInfo } from '../utils/logger';
-import { rateLimit } from '../middleware/auth';
+import { rateLimit, scopedRateLimit } from '../middleware/auth';
+import { ConflictError } from '../utils/errors';
 
 const router = Router();
 const socialAuthService = new SocialAuthService();
@@ -13,14 +14,15 @@ const auditService = new AuditService();
 // Validation schemas (32-byte hex state from GET /api/auth/social/state)
 const oauthStateSchema = z.string().length(64, 'OAuth state must be a 64-character hex string');
 
-const googleAuthSchema = z.object({
+export const googleAuthFields = z.object({
   idToken: z.string().min(1, 'ID token is required'),
   state: oauthStateSchema,
 });
 
-const appleAuthSchema = z.object({
+export const appleAuthFields = z.object({
   identityToken: z.string().min(1, 'Identity token is required'),
   state: oauthStateSchema,
+  authorizationCode: z.string().min(1).max(2000).optional(),
   fullName: z
     .object({
       givenName: z.string().optional(),
@@ -59,6 +61,18 @@ router.get(
 );
 
 /**
+ * GET /api/auth/social/providers
+ * Sign-ins this server can verify, so the app only offers buttons that work.
+ */
+router.get(
+  '/providers',
+  scopedRateLimit('social-providers', 15 * 60 * 1000, 120),
+  (_req: Request, res: Response): void => {
+    res.json({ success: true, data: { providers: socialAuthService.getAvailableProviders() } });
+  }
+);
+
+/**
  * POST /api/auth/social/google
  * Authenticate with Google ID token
  *
@@ -77,7 +91,7 @@ router.post(
   async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
     try {
       // Validate request body
-      const validation = googleAuthSchema.safeParse(req.body);
+      const validation = googleAuthFields.safeParse(req.body);
       if (!validation.success) {
         const response: ApiResponse = {
           success: false,
@@ -111,11 +125,6 @@ router.post(
       // Audit log: social auth login success
       auditService.logLoginSuccess(result.user.id, 'google', req);
 
-      // If this is a linking to existing account (not new user but first time with this provider)
-      if (!result.isNewUser) {
-        auditService.logSocialAuthLinked(result.user.id, 'google', req);
-      }
-
       const response: ApiResponse = {
         success: true,
         data: {
@@ -131,6 +140,11 @@ router.post(
       logError('Google social auth failed', { error: error.message });
 
       // Handle known error messages
+      if (error instanceof ConflictError) {
+        res.status(409).json({ success: false, error: error.message });
+        return;
+      }
+
       if (error.message === 'Account is deactivated') {
         const response: ApiResponse = {
           success: false,
@@ -186,7 +200,7 @@ router.post(
   async (req: Request, res: Response, _next: NextFunction): Promise<void> => {
     try {
       // Validate request body
-      const validation = appleAuthSchema.safeParse(req.body);
+      const validation = appleAuthFields.safeParse(req.body);
       if (!validation.success) {
         const response: ApiResponse = {
           success: false,
@@ -196,7 +210,7 @@ router.post(
         return;
       }
 
-      const { identityToken, fullName, state } = validation.data;
+      const { identityToken, fullName, state, authorizationCode } = validation.data;
 
       // Verify the Apple token
       const profile = await socialAuthService.verifyAppleToken(identityToken, fullName, state);
@@ -220,10 +234,7 @@ router.post(
       // Audit log: social auth login success
       auditService.logLoginSuccess(result.user.id, 'apple', req);
 
-      // If this is a linking to existing account (not new user but first time with this provider)
-      if (!result.isNewUser) {
-        auditService.logSocialAuthLinked(result.user.id, 'apple', req);
-      }
+      await socialAuthService.rememberAppleToken(profile, authorizationCode);
 
       const response: ApiResponse = {
         success: true,
@@ -240,6 +251,11 @@ router.post(
       logError('Apple social auth failed', { error: error.message });
 
       // Handle known error messages
+      if (error instanceof ConflictError) {
+        res.status(409).json({ success: false, error: error.message });
+        return;
+      }
+
       if (error.message === 'Account is deactivated') {
         const response: ApiResponse = {
           success: false,

@@ -13,11 +13,13 @@ import { ModerationItem, ContentType } from '../types';
 import { mapDbRowToModerationItem } from '../utils/dbMappers';
 import { logInfo, logWarn, logError } from '../utils/logger';
 import { FeedService } from './FeedService';
+import { NotificationService } from './NotificationService';
 import { NotFoundError } from '../utils/errors';
 
 export class ModerationService {
   private db: Database;
   private feedService = new FeedService();
+  private notificationService = new NotificationService();
 
   constructor(db?: Database) {
     this.db = db || Database.getInstance();
@@ -156,6 +158,7 @@ export class ModerationService {
       this.db.query(
         `SELECT mi.*, r.report_count, r.reasons, r.descriptions,
                 COALESCE(u.id, c.user_id, cc.user_id) AS author_id,
+                author.username AS author_username,
                 COALESCE(u.username, cc.content, c.review_text, c.comment) AS content_text,
                 c.image_urls
          FROM moderation_items mi
@@ -163,6 +166,7 @@ export class ModerationService {
            ON mi.content_type IN ('checkin', 'photo') AND c.id = mi.content_id
          LEFT JOIN checkin_comments cc ON mi.content_type = 'comment' AND cc.id = mi.content_id
          LEFT JOIN users u ON mi.content_type = 'user' AND u.id = mi.content_id
+         LEFT JOIN users author ON author.id = COALESCE(u.id, c.user_id, cc.user_id)
          LEFT JOIN LATERAL (
            SELECT COUNT(*)::int AS report_count,
                   array_agg(DISTINCT reason::text) AS reasons,
@@ -182,6 +186,7 @@ export class ModerationService {
       items: itemsResult.rows.map((row: any) => ({
         ...mapDbRowToModerationItem(row),
         authorId: row.author_id ?? undefined,
+        authorUsername: row.author_username ?? undefined,
         contentText: row.content_text ?? undefined,
         imageUrls: row.image_urls ?? undefined,
         reportCount: row.report_count ?? 0,
@@ -197,11 +202,13 @@ export class ModerationService {
    * - 'approved': unhide the content, dismiss its reports
    * - 'removed': hide the content (or deactivate the account), action its reports
    * - 'user_warned': leave the content as it is, action its reports
+   * The author is told when content is removed or they are warned.
    */
   async reviewItem(
     itemId: string,
     adminId: string,
-    action: 'approved' | 'removed' | 'user_warned'
+    action: 'approved' | 'removed' | 'user_warned',
+    notes?: string
   ): Promise<ModerationItem> {
     // Fetch the item first
     const existing = await this.getItemById(itemId);
@@ -213,10 +220,10 @@ export class ModerationService {
     const result = await this.db.query(
       `UPDATE moderation_items
        SET reviewed_by = $1, reviewed_at = CURRENT_TIMESTAMP,
-           action_taken = $2, status = 'reviewed'
+           action_taken = $2, status = 'reviewed', notes = $4
        WHERE id = $3
        RETURNING *`,
-      [adminId, action, itemId]
+      [adminId, action, itemId, notes?.trim() || null]
     );
 
     const item = mapDbRowToModerationItem(result.rows[0]);
@@ -238,6 +245,8 @@ export class ModerationService {
       [item.contentType, item.contentId, action === 'approved' ? 'dismissed' : 'actioned', adminId]
     );
 
+    await this.notifyAuthor(item.contentType, item.contentId, action);
+
     logInfo(`Moderation item reviewed`, {
       itemId: item.id,
       adminId,
@@ -247,6 +256,51 @@ export class ModerationService {
     });
 
     return item;
+  }
+
+  /** A failed notice must not undo or repeat the decision. */
+  private async notifyAuthor(
+    contentType: ContentType,
+    contentId: string,
+    action: 'approved' | 'removed' | 'user_warned'
+  ): Promise<void> {
+    // A removed account cannot sign in to read a notification.
+    if (action === 'approved' || (action === 'removed' && contentType === 'user')) return;
+    const label = {
+      checkin: 'check-in',
+      photo: 'check-in photo',
+      comment: 'comment',
+      user: 'profile',
+    }[contentType];
+    try {
+      const author =
+        contentType === 'user'
+          ? contentId
+          : (
+              await this.db.query(
+                contentType === 'comment'
+                  ? 'SELECT user_id FROM checkin_comments WHERE id = $1'
+                  : 'SELECT user_id FROM checkins WHERE id = $1',
+                [contentId]
+              )
+            ).rows[0]?.user_id;
+      if (!author) return;
+      await this.notificationService.createNotification({
+        userId: author,
+        type: action === 'removed' ? 'content_removed' : 'moderation_warning',
+        title: action === 'removed' ? `Your ${label} was removed` : 'Warning from SoundCheck',
+        message:
+          action === 'removed'
+            ? `A moderator removed your ${label} because it breaks our community rules.`
+            : `A moderator reviewed your ${label} and found it breaks our community rules. Repeated problems can lead to your account being removed.`,
+      });
+    } catch (error) {
+      logError('Failed to notify the author of a moderation decision', {
+        error: error instanceof Error ? error.message : String(error),
+        contentType,
+        contentId,
+      });
+    }
   }
 
   /**

@@ -131,7 +131,7 @@ export class EmailService {
    * Does not log the address.
    */
   async sendSignupWelcomeEmail(to: string): Promise<void> {
-    await this.sendSignupEmail(
+    await this.sendNoticeEmail(
       to,
       'Your SoundCheck account is ready',
       'Welcome to SoundCheck',
@@ -149,7 +149,7 @@ export class EmailService {
     const body = resetUrl
       ? 'Someone tried to create an account with this email. If it was you, sign in or reset your password.'
       : 'Someone tried to create an account with this email. If it was you, sign in with the account you already have.';
-    await this.sendSignupEmail(
+    await this.sendNoticeEmail(
       to,
       'Someone tried to create a SoundCheck account',
       'Account already in use',
@@ -158,7 +158,32 @@ export class EmailService {
     );
   }
 
-  private async sendSignupEmail(
+  /**
+   * Code that proves the person can read mail at the address they want to use.
+   * Does not log the address.
+   */
+  async sendEmailChangeCode(to: string, code: string): Promise<void> {
+    await this.sendNoticeEmail(
+      to,
+      'Your SoundCheck code',
+      'Confirm your new email',
+      `Enter this code in the app to use this address for your SoundCheck account: <strong style="color:#F0F6FC;font-size:22px;letter-spacing:4px;">${code}</strong><br><br>It expires in 15 minutes. If you didn't ask for this, you can ignore it.`
+    );
+  }
+
+  /**
+   * Warn the previous address after a change. Does not log the address.
+   */
+  async sendEmailChangedNotice(to: string): Promise<void> {
+    await this.sendNoticeEmail(
+      to,
+      'Your SoundCheck email was changed',
+      'Your email was changed',
+      "Your SoundCheck account now uses a different email address. If this wasn't you, contact support@getsoundcheck.app right away."
+    );
+  }
+
+  private async sendNoticeEmail(
     to: string,
     subject: string,
     heading: string,
@@ -166,7 +191,7 @@ export class EmailService {
     actionHref: string | null = null
   ): Promise<void> {
     if (!this.configured || !this.resend) {
-      logWarn('EmailService not configured - signup email not sent');
+      logWarn('EmailService not configured - email not sent');
       throw new ServiceUnavailableError(SIGNUP_MAIL_UNAVAILABLE_MESSAGE);
     }
 
@@ -205,16 +230,16 @@ export class EmailService {
       });
 
       if (error) {
-        logError('Signup email was rejected by the mail provider');
+        logError('Email was rejected by the mail provider');
         throw new ServiceUnavailableError(SIGNUP_MAIL_UNAVAILABLE_MESSAGE);
       }
 
-      logInfo('Signup email sent');
+      logInfo('Account email sent');
     } catch (err) {
       if (err instanceof ServiceUnavailableError) {
         throw err;
       }
-      logError('Signup email failed to send');
+      logError('Account email failed to send');
       throw new ServiceUnavailableError(SIGNUP_MAIL_UNAVAILABLE_MESSAGE);
     }
   }

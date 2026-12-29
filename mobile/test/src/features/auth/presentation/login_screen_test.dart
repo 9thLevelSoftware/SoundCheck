@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:soundcheck_flutter/src/core/api/dio_client.dart';
 import 'package:soundcheck_flutter/src/core/providers/providers.dart';
@@ -25,9 +26,7 @@ void main() {
     testWidgets('displays all required UI elements', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: LoginScreen())),
-      );
+      await tester.pumpWidget(_loginScreen());
 
       // Check for branded logo image
       expect(find.bySemanticsLabel('SoundCheck logo'), findsOneWidget);
@@ -68,9 +67,7 @@ void main() {
     testWidgets('email field has correct keyboard type', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: LoginScreen())),
-      );
+      await tester.pumpWidget(_loginScreen());
 
       final emailFieldFinder = find.widgetWithText(TextFormField, 'Email');
       final emailTextField = tester.widget<TextField>(
@@ -83,9 +80,7 @@ void main() {
     testWidgets('password field is initially obscured', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: LoginScreen())),
-      );
+      await tester.pumpWidget(_loginScreen());
 
       final passwordFieldFinder = find.widgetWithText(
         TextFormField,
@@ -102,9 +97,7 @@ void main() {
     });
 
     testWidgets('can toggle password visibility', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: LoginScreen())),
-      );
+      await tester.pumpWidget(_loginScreen());
 
       // Find the password field
       final passwordFieldFinder = find.widgetWithText(
@@ -140,9 +133,7 @@ void main() {
     });
 
     testWidgets('validates empty email field', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: LoginScreen())),
-      );
+      await tester.pumpWidget(_loginScreen());
 
       // Tap login button without entering any data
       await tester.tap(find.text('Login'));
@@ -153,9 +144,7 @@ void main() {
     });
 
     testWidgets('validates invalid email format', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: LoginScreen())),
-      );
+      await tester.pumpWidget(_loginScreen());
 
       // Enter invalid email
       await tester.enterText(
@@ -172,9 +161,7 @@ void main() {
     });
 
     testWidgets('validates empty password field', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: LoginScreen())),
-      );
+      await tester.pumpWidget(_loginScreen());
 
       // Enter valid email but no password
       await tester.enterText(
@@ -193,9 +180,7 @@ void main() {
     testWidgets('validates password minimum length', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: LoginScreen())),
-      );
+      await tester.pumpWidget(_loginScreen());
 
       // Enter valid email but short password
       await tester.enterText(
@@ -221,9 +206,7 @@ void main() {
     testWidgets('accepts valid email and password', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: LoginScreen())),
-      );
+      await tester.pumpWidget(_loginScreen());
 
       // Enter valid credentials (must meet all backend requirements)
       await tester.enterText(
@@ -249,6 +232,23 @@ void main() {
       expect(loginButton, findsOneWidget);
     });
 
+    testWidgets('offers only the sign-ins the server supports', (tester) async {
+      final google = find.bySemanticsLabel('Sign in with Google');
+      final apple = find.bySemanticsLabel('Sign in with Apple');
+      for (final (providers, hasGoogle, hasApple) in [
+        (const <String>{}, false, false),
+        (const {'google'}, true, false),
+        // The lookup failed: hiding them could lock someone out.
+        (null, true, true),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(_loginScreen(providers));
+        await tester.pumpAndSettle();
+        expect(google, hasGoogle ? findsOneWidget : findsNothing);
+        expect(apple, hasApple ? findsOneWidget : findsNothing);
+      }
+    });
+
     for (final provider in SocialAuthenticationProvider.values) {
       testWidgets(
         '${provider.name} success completes one unified session bootstrap',
@@ -259,6 +259,7 @@ void main() {
           await tester.pumpWidget(
             ProviderScope(
               overrides: [
+                _socialProviders({'google', 'apple'}),
                 authRepositoryProvider.overrideWithValue(
                   _UnauthenticatedRepository(),
                 ),
@@ -293,6 +294,15 @@ void main() {
     }
   });
 }
+
+Override _socialProviders(Set<String>? providers) => socialProvidersProvider
+    .overrideWith((_) async => providers ?? (throw StateError('offline')));
+
+Widget _loginScreen([Set<String>? providers = const {}]) => ProviderScope(
+  retry: (_, _) => null,
+  overrides: [_socialProviders(providers)],
+  child: const MaterialApp(home: LoginScreen(supportsAppleSignIn: true)),
+);
 
 class _FakeSocialAuthService extends SocialAuthService {
   _FakeSocialAuthService(this.provider)

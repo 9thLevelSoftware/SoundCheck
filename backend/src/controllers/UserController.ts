@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { r2Service } from '../services/R2Service';
 import { routeParams } from '../utils/requestParams';
 import { UserService } from '../services/UserService';
+import type { UserStats } from '../services/user/UserStatsService';
 import { StatsService } from '../services/StatsService';
 import { AuditService } from '../services/AuditService';
 import { CreateUserRequest, LoginRequest, ApiResponse } from '../types';
@@ -16,6 +17,16 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 
 /** Same copy for a new signup and an email that is already registered. */
 export const SIGNUP_ACKNOWLEDGEMENT_MESSAGE = 'Check your email to finish creating your account.';
+
+/** The app reads these from the user itself, not from `stats`. */
+const profileCounts = (stats: UserStats) => ({
+  totalCheckins: stats.totalCheckins,
+  uniqueBands: stats.uniqueBands,
+  uniqueVenues: stats.uniqueVenues,
+  followersCount: stats.followersCount,
+  followingCount: stats.followingCount,
+  badgesCount: stats.badgesEarned,
+});
 
 export class UserController {
   private userService: UserService;
@@ -96,6 +107,7 @@ export class UserController {
       success: true,
       data: {
         ...sanitizeUserForClient(user),
+        ...profileCounts(stats),
         stats,
       },
     };
@@ -118,9 +130,11 @@ export class UserController {
     // Audit log: profile update
     this.auditService.logProfileUpdated(req.user.id, Object.keys(updateData), req);
 
+    const stats = await this.userService.getUserStats(updatedUser.id);
+
     const response: ApiResponse = {
       success: true,
-      data: sanitizeUserForClient(updatedUser),
+      data: { ...sanitizeUserForClient(updatedUser), ...profileCounts(stats) },
       message: 'Profile updated successfully',
     };
 
@@ -156,6 +170,7 @@ export class UserController {
       location: user.location,
       isVerified: user.isVerified,
       createdAt: user.createdAt,
+      ...profileCounts(stats),
       stats,
     };
 

@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/providers/providers.dart';
@@ -13,6 +14,18 @@ part 'profile_providers.g.dart';
 AccountRepository accountRepository(Ref ref) {
   return AccountRepository(ref.watch(dioClientProvider));
 }
+
+/// Linked sign-ins and admin access of the signed-in user.
+final accountSettingsProvider = FutureProvider.autoDispose<AccountSettings>((
+  ref,
+) async {
+  final userId = ref.watch(
+    authStateProvider.select((state) => state.value?.id),
+  );
+  if (userId == null) return const AccountSettings();
+  final result = await ref.watch(accountRepositoryProvider).getSettings();
+  return result.fold((failure) => throw failure, (settings) => settings);
+});
 
 /// Provider for user's recent check-ins
 @riverpod

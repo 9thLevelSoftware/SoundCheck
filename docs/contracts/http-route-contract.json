@@ -15,6 +15,13 @@
     "effectsEvidence": "The extracted final handler identifies the controller/service boundary that owns persistence, queues, realtime, push, webhooks, or rendering effects."
   },
   "routeGroups": {
+    "src/routes/accountRoutes.ts#router": {
+      "mountPath": "/api/account",
+      "mountExpression": "accountRoutes",
+      "classification": "mobile-used",
+      "expectedEndpointCount": 7,
+      "signatureSha256": "c4e9bd9ed4c77fc90545cb232dbab04890c867be74e43295995bd0497a072fa5"
+    },
     "src/routes/adminRoutes.ts#router": {
       "mountPath": "/api/admin",
       "mountExpression": "adminRoutes",
@@ -173,8 +180,8 @@
       "mountPath": "/api/auth/social",
       "mountExpression": "socialAuthRoutes",
       "classification": "mobile-used",
-      "expectedEndpointCount": 3,
-      "signatureSha256": "106be9e6e7c32e841cc440fc19e6c3d6d8d55966836e2770b638e5964d453b19"
+      "expectedEndpointCount": 4,
+      "signatureSha256": "d8736277e5cbb548e1c31eb097fadf1a6c9f97d193f8dd4764ca575e35a5facb"
     },
     "src/routes/subscriptionRoutes.ts#router": {
       "mountPath": "/api/subscription",

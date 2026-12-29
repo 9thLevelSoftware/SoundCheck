@@ -5,6 +5,11 @@ const mockFeedService = {
   invalidateEventFeedCache: jest.fn(),
 };
 
+const mockNotifications = { createNotification: jest.fn() };
+
+jest.mock('../../services/NotificationService', () => ({
+  NotificationService: jest.fn(() => mockNotifications),
+}));
 jest.mock('../../services/FeedService', () => ({
   FeedService: jest.fn(() => mockFeedService),
 }));
@@ -189,7 +194,7 @@ describe('ModerationService', () => {
     expect(db.query).toHaveBeenNthCalledWith(
       1,
       expect.stringContaining('UPDATE moderation_items'),
-      ['admin-1', 'approved', 'moderation-1']
+      ['admin-1', 'approved', 'moderation-1', null]
     );
     expect(db.query).toHaveBeenNthCalledWith(
       2,
@@ -221,13 +226,20 @@ describe('ModerationService', () => {
     });
 
     jest.spyOn(service as any, 'invalidateFeedCachesForContent').mockResolvedValue(undefined);
-    await service.reviewItem('moderation-1', 'admin-1', 'removed');
+    db.query.mockImplementation(async (sql: string) => ({
+      rows: sql.startsWith('SELECT user_id') ? [{ user_id: 'author-1' }] : [],
+    }));
+    await service.reviewItem('moderation-1', 'admin-1', 'removed', '  spam  ');
 
+    expect(db.query.mock.calls[0][1]).toEqual(['admin-1', 'removed', 'moderation-1', 'spam']);
+    expect(mockNotifications.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'author-1', type: 'content_removed' })
+    );
     expect(db.query).toHaveBeenCalledWith(
       expect.stringContaining('UPDATE checkin_comments SET is_hidden = true'),
       ['comment-1']
     );
-    expect(db.query).toHaveBeenLastCalledWith(expect.stringContaining('UPDATE reports'), [
+    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('UPDATE reports'), [
       'comment',
       'comment-1',
       'actioned',
@@ -248,7 +260,13 @@ describe('ModerationService', () => {
       rows: [{ ...pendingRow, status: 'reviewed', action_taken: 'user_warned' }],
     });
 
+    db.query.mockResolvedValue({ rows: [{ user_id: 'author-1' }] });
+    mockNotifications.createNotification.mockRejectedValueOnce(new Error('offline'));
     await service.reviewItem('moderation-1', 'admin-1', 'user_warned');
+
+    expect(mockNotifications.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'author-1', type: 'moderation_warning' })
+    );
 
     expect(db.query).not.toHaveBeenCalledWith(
       expect.stringContaining('is_hidden'),

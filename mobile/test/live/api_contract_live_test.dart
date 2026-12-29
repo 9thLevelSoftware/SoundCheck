@@ -12,7 +12,11 @@ import 'dart:io';
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:soundcheck_flutter/src/core/providers/providers.dart';
+import 'package:soundcheck_flutter/src/features/admin/data/admin_repository.dart';
+import 'package:soundcheck_flutter/src/features/profile/presentation/follow_list_screen.dart';
 import 'package:soundcheck_flutter/src/core/api/dio_client.dart';
 import 'package:soundcheck_flutter/src/core/error/failures.dart';
 import 'package:soundcheck_flutter/src/features/auth/data/auth_repository.dart';
@@ -504,6 +508,90 @@ void main() {
         );
         _ok(await repo.unblockUser(ann.user.id));
       });
+
+      test('follow lists', () async {
+        final container = ProviderContainer(
+          overrides: [dioClientProvider.overrideWithValue(ann.client)],
+        );
+        addTearDown(container.dispose);
+        // Blocking removed the follows of the earlier tests.
+        await bob.client.post('/follow/${ann.user.id}');
+        final followers = await container.read(
+          followListProvider((
+            userId: ann.user.id,
+            list: FollowList.followers,
+          )).future,
+        );
+        expect(followers.users.single.id, bob.user.id);
+        final profile = await bob.client.get('/users/${ann.user.id}');
+        expect(User.fromJson(profile.data['data']).followersCount, 1);
+      });
+
+      test('account settings and password', () async {
+        final repo = AccountRepository(bob.client);
+        final settings = _ok(await repo.getSettings());
+        expect(settings.isAdmin, isFalse);
+        expect(settings.linkedProviders, isEmpty);
+        final wrong = await repo.changePassword(
+          currentPassword: 'not it',
+          newPassword: '${_password}x',
+        );
+        expect(
+          wrong.fold((failure) => failure.message, (_) => null),
+          'That password is not correct',
+        );
+        _ok(
+          await repo.changePassword(
+            currentPassword: _password,
+            newPassword: '${_password}x',
+          ),
+        );
+        _ok(await repo.getSettings());
+        final providers = await bob.client.get('/auth/social/providers');
+        expect(providers.data['data']['providers'], isA<List<dynamic>>());
+      });
+
+      test(
+        'admin review of reports and claims',
+        () async {
+          final result = await Process.run('psql', [
+            Platform.environment['SOUNDCHECK_LIVE_DATABASE_URL']!,
+            '-c',
+            "UPDATE users SET is_admin = true WHERE id = '${bob.user.id}'",
+          ]);
+          expect(result.exitCode, 0, reason: '${result.stderr}');
+          expect(
+            _ok(await AccountRepository(bob.client).getSettings()).isAdmin,
+            isTrue,
+          );
+          final admin = AdminRepository(bob.client);
+          ModerationItem? find(List<ModerationItem> items) =>
+              items.where((item) => item.contentId == checkinId).firstOrNull;
+          final item = find((await admin.getModerationQueue()).items)!;
+          expect(item.authorUsername, ann.user.username);
+          expect(item.reportReasons, ['spam']);
+          await admin.review(item.id, ModerationAction.warn, 'first time');
+          expect(find((await admin.getModerationQueue()).items), isNull);
+          final notifications = await ann.client.get('/notifications');
+          expect(
+            jsonEncode(notifications.data),
+            contains('moderation_warning'),
+          );
+
+          for (final claim in await admin.getPendingClaims()) {
+            if (claim.userId == ann.user.id) {
+              await admin.reviewClaim(claim.id, approve: false, notes: 'No');
+            }
+          }
+          expect(
+            (await admin.getPendingClaims()).map((claim) => claim.userId),
+            isNot(contains(ann.user.id)),
+          );
+        },
+        skip: Platform.environment['SOUNDCHECK_LIVE_DATABASE_URL'] == null
+            ? 'Set SOUNDCHECK_LIVE_DATABASE_URL to make an admin'
+            : false,
+      );
 
       test('account deletion can be requested and cancelled', () async {
         final repo = AccountRepository(ann.client);

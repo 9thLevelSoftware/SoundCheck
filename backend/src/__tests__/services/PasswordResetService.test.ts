@@ -66,23 +66,17 @@ describe('PasswordResetService', () => {
       );
     });
 
-    it('should return generic message for social auth user (prevent social auth disclosure)', async () => {
-      const mockUser = { id: 'user-123', password_hash: null };
+    it('sends the same link to an account that signs in with Google or Apple', async () => {
       mockDb.query
-        .mockResolvedValueOnce({ rows: [mockUser] }) // User found
-        .mockResolvedValueOnce({ rows: [{ 1: 1 }] }); // Has social accounts
+        .mockResolvedValueOnce({ rows: [{ id: 'user-123', password_hash: 'random' }] })
+        .mockResolvedValue({ rows: [] });
 
       const result = await passwordResetService.requestReset('socialuser@example.com');
 
-      expect(result.sent).toBe(false);
-      expect(result.message).toBe(genericMessage);
-      expect(mockDb.query).toHaveBeenCalledWith(
-        'SELECT 1 FROM user_social_accounts WHERE user_id = $1 LIMIT 1',
-        ['user-123']
-      );
-      expect(logInfo).toHaveBeenCalledWith(
-        'Password reset requested for social auth user',
-        expect.objectContaining({ userId: 'user-123' })
+      expect(result).toEqual({ sent: true, message: genericMessage });
+      expect(mockEmailService.sendPasswordResetEmail).toHaveBeenCalledWith(
+        'socialuser@example.com',
+        expect.any(String)
       );
     });
 
@@ -90,7 +84,6 @@ describe('PasswordResetService', () => {
       const mockUser = { id: 'user-123', password_hash: 'hashed_password' };
       mockDb.query
         .mockResolvedValueOnce({ rows: [mockUser] }) // User found
-        .mockResolvedValueOnce({ rows: [] }) // No social accounts
         .mockResolvedValueOnce({ rows: [] }) // Update existing tokens
         .mockResolvedValueOnce({ rows: [] }); // Insert new token
 
@@ -112,7 +105,6 @@ describe('PasswordResetService', () => {
       const mockUser = { id: 'user-123', password_hash: 'hashed_password' };
       mockDb.query
         .mockResolvedValueOnce({ rows: [mockUser] })
-        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] }) // Should mark existing as used
         .mockResolvedValueOnce({ rows: [] });
 
@@ -129,7 +121,6 @@ describe('PasswordResetService', () => {
       mockDb.query
         .mockResolvedValueOnce({ rows: [mockUser] })
         .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
 
       const cryptoSpy = jest.spyOn(crypto, 'createHash');
@@ -138,7 +129,7 @@ describe('PasswordResetService', () => {
 
       expect(cryptoSpy).toHaveBeenCalledWith('sha256');
       // Verify the token was hashed before storage
-      const [, params] = mockDb.query.mock.calls[3]; // INSERT query
+      const [, params] = mockDb.query.mock.calls[2]; // INSERT query
       const tokenHash = params[1];
       expect(tokenHash).not.toBeNull();
       expect(tokenHash.length).toBe(64); // SHA-256 hex hash is 64 characters
@@ -151,12 +142,11 @@ describe('PasswordResetService', () => {
       mockDb.query
         .mockResolvedValueOnce({ rows: [mockUser] })
         .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
 
       await passwordResetService.requestReset('valid@example.com');
 
-      const [, params] = mockDb.query.mock.calls[3]; // INSERT query
+      const [, params] = mockDb.query.mock.calls[2]; // INSERT query
       const expiresAt = params[2];
       expect(expiresAt).toBeInstanceOf(Date);
 
@@ -169,7 +159,6 @@ describe('PasswordResetService', () => {
       const mockUser = { id: 'user-123', password_hash: 'hashed_password' };
       mockDb.query
         .mockResolvedValueOnce({ rows: [mockUser] })
-        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
 
@@ -328,7 +317,6 @@ describe('PasswordResetService', () => {
       mockDb.query
         .mockResolvedValueOnce({ rows: [mockUser] })
         .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
 
       const cryptoSpy = jest.spyOn(crypto, 'createHash');
@@ -338,7 +326,7 @@ describe('PasswordResetService', () => {
       expect(cryptoSpy).toHaveBeenCalledWith('sha256');
 
       // Verify raw token is not stored - only hash
-      const [, params] = mockDb.query.mock.calls[3];
+      const [, params] = mockDb.query.mock.calls[2];
       const storedValue = params[1];
       expect(storedValue).toHaveLength(64); // SHA-256 hex length
       expect(storedValue).toMatch(/^[a-f0-9]{64}$/i); // Valid hex string
@@ -348,14 +336,13 @@ describe('PasswordResetService', () => {
       const mockUser = { id: 'user-123', password_hash: 'hashed_password' };
       mockDb.query
         .mockResolvedValueOnce({ rows: [mockUser] })
-        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] }) // Invalidate old tokens
         .mockResolvedValueOnce({ rows: [] }); // Insert new
 
       await passwordResetService.requestReset('user@example.com');
 
       // Verify old tokens are invalidated before new one is created
-      const invalidateCall = mockDb.query.mock.calls[2];
+      const invalidateCall = mockDb.query.mock.calls[1];
       expect(invalidateCall[0]).toContain('UPDATE password_reset_tokens');
       expect(invalidateCall[0]).toContain('used_at = CURRENT_TIMESTAMP');
       expect(invalidateCall[0]).toContain('user_id = $1');
@@ -396,7 +383,6 @@ describe('PasswordResetService', () => {
       const mockUser = { id: 'user-123', password_hash: 'hashed' };
       mockDb.query
         .mockResolvedValueOnce({ rows: [mockUser] })
-        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
 
@@ -503,7 +489,6 @@ describe('PasswordResetService', () => {
       mockDb.query
         .mockResolvedValueOnce({ rows: [mockUser] })
         .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
 
       const randomBytesSpy = jest.spyOn(crypto, 'randomBytes');
@@ -520,7 +505,6 @@ describe('PasswordResetService', () => {
       mockDb.query
         .mockResolvedValueOnce({ rows: [mockUser] })
         .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
 
       await passwordResetService.requestReset('user@example.com');
@@ -530,7 +514,6 @@ describe('PasswordResetService', () => {
       jest.clearAllMocks();
       mockDb.query
         .mockResolvedValueOnce({ rows: [mockUser] })
-        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
 

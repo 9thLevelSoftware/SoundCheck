@@ -105,6 +105,7 @@ export function mapDbRowToModerationItem(row: any): ModerationItem {
     reviewedBy: row.reviewed_by || undefined,
     reviewedAt: row.reviewed_at || undefined,
     actionTaken: row.action_taken || undefined,
+    notes: row.notes || undefined,
     createdAt: row.created_at,
   };
 }

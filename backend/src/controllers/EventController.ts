@@ -7,6 +7,7 @@
 import { Request, Response } from 'express';
 import { routeParams } from '../utils/requestParams';
 import { EventService } from '../services/EventService';
+import { EventCoverageService } from '../services/eventsync/EventCoverageService';
 import { EventSyncService } from '../services/EventSyncService';
 import { TicketmasterAdapter } from '../services/TicketmasterAdapter';
 import { BandMatcher } from '../services/BandMatcher';
@@ -21,6 +22,12 @@ export class EventController {
   private eventSyncService = new EventSyncService();
   private bandMatcher = new BandMatcher();
   private discoveryService = new DiscoveryService();
+  private eventCoverage = new EventCoverageService();
+
+  /** Runs in the background: this response shows what is already imported. */
+  private requestCoverage(req: Request, lat: number, lon: number): void {
+    if (req.user) void this.eventCoverage.ensureCoverage(req.user.id, lat, lon);
+  }
 
   /**
    * Create a new event
@@ -309,6 +316,7 @@ export class EventController {
     const radius = parseBoundedFloat(req.query.radius, 10, { min: 0.1, max: 500 });
     const limit = parseBoundedInt(req.query.limit, 20, { min: 1, max: 100 });
 
+    this.requestCoverage(req, lat, lng);
     const events = await this.eventService.getNearbyEvents(lat, lng, radius, limit);
 
     const response: ApiResponse = {
@@ -339,6 +347,7 @@ export class EventController {
     const days = parseBoundedInt(req.query.days, 30, { min: 1, max: 365 });
     const limit = parseBoundedInt(req.query.limit, 20, { min: 1, max: 100 });
 
+    this.requestCoverage(req, lat, lon);
     const events = await this.eventService.getNearbyUpcoming(lat, lon, radius, days, limit);
 
     const response: ApiResponse = {
