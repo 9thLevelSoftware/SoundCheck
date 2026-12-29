@@ -40,7 +40,8 @@ import 'package:soundcheck_flutter/src/features/venues/domain/venue.dart';
 import 'package:soundcheck_flutter/src/features/verification/data/claim_repository.dart';
 import 'package:soundcheck_flutter/src/features/wrapped/data/wrapped_repository.dart';
 
-const _password = 'Str0ng!Passw0rd';
+// Made up per run, for accounts this test registers on a local API
+final _password = 'Aa1!${DateTime.now().microsecondsSinceEpoch}';
 const _lat = 40.7505;
 const _lon = -73.9934;
 
