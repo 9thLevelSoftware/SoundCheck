@@ -290,7 +290,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   enabled: false,
                   decoration: const InputDecoration(
                     labelText: 'Email',
-                    helperText: 'To change it, write to support@soundcheck.app',
+                    helperText:
+                        'To change it, write to support@getsoundcheck.app',
                     prefixIcon: Icon(Icons.email),
                     border: OutlineInputBorder(),
                   ),

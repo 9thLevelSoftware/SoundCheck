@@ -172,7 +172,7 @@ We reserve the right, but are not obligated, to:
 ### 6.2 Reporting Violations
 If you see content that violates these Terms:
 - Use the in-app reporting feature
-- Email us at support@soundcheck.app with details
+- Email us at support@getsoundcheck.app with details
 - We will review reports within 48 hours
 
 ### 6.3 No Obligation to Monitor
@@ -182,7 +182,7 @@ We are not responsible for user-generated content and have no obligation to moni
 
 Your use of SoundCheck is subject to our Privacy Policy, which is incorporated into these Terms by reference. Please review our Privacy Policy to understand our data practices.
 
-**Privacy Policy Link:** https://soundcheck.app/privacy
+**Privacy Policy Link:** https://getsoundcheck.app/privacy
 
 ## 8. Third-Party Services and Links
 
@@ -260,7 +260,7 @@ We reserve the right to assume exclusive defense and control of any matter subje
 ### 11.1 Termination by You
 You may terminate your account at any time by:
 - Using the account deletion feature in app settings
-- Emailing us at support@soundcheck.app
+- Emailing us at support@getsoundcheck.app
 
 Upon termination:
 - Your account will be deactivated
@@ -300,7 +300,7 @@ We respect intellectual property rights and expect users to do the same.
 If you believe content on SoundCheck infringes your copyright, submit a DMCA notice to:
 
 **DMCA Agent:**
-Email: dmca@soundcheck.app
+Email: dmca@getsoundcheck.app
 Subject Line: "DMCA Takedown Notice"
 
 Your notice must include:
@@ -326,7 +326,7 @@ We will terminate accounts of users who repeatedly infringe copyright.
 ## 13. Dispute Resolution
 
 ### 13.1 Informal Resolution
-Before filing a legal claim, you agree to contact us at legal@soundcheck.app to attempt to resolve the dispute informally. We will attempt to resolve disputes within 60 days.
+Before filing a legal claim, you agree to contact us at legal@getsoundcheck.app to attempt to resolve the dispute informally. We will attempt to resolve disputes within 60 days.
 
 ### 13.2 Arbitration Agreement
 If informal resolution fails, you agree that disputes will be resolved by binding arbitration, not in court, except:
@@ -344,7 +344,7 @@ If informal resolution fails, you agree that disputes will be resolved by bindin
 You agree to resolve disputes on an individual basis only. You waive your right to participate in class actions, class arbitrations, or representative actions.
 
 ### 13.4 Opt-Out
-You may opt out of arbitration within 30 days of accepting these Terms by emailing legal@soundcheck.app with "Arbitration Opt-Out" in the subject line.
+You may opt out of arbitration within 30 days of accepting these Terms by emailing legal@getsoundcheck.app with "Arbitration Opt-Out" in the subject line.
 
 ## 14. Governing Law and Jurisdiction
 
@@ -375,7 +375,7 @@ We are not liable for failure to perform due to circumstances beyond our reasona
 These Terms do not create any agency, partnership, joint venture, or employment relationship between you and SoundCheck.
 
 ### 15.7 Notices
-Notices to you may be provided via email or in-app notification. Notices to us should be sent to legal@soundcheck.app.
+Notices to you may be provided via email or in-app notification. Notices to us should be sent to legal@getsoundcheck.app.
 
 ### 15.8 Export Compliance
 You agree to comply with all applicable export and import laws and regulations.
@@ -385,16 +385,16 @@ You agree to comply with all applicable export and import laws and regulations.
 For questions, concerns, or notices regarding these Terms:
 
 **General Inquiries:**
-Email: support@soundcheck.app
+Email: support@getsoundcheck.app
 
 **Legal Matters:**
-Email: legal@soundcheck.app
+Email: legal@getsoundcheck.app
 
 **DMCA Notices:**
-Email: dmca@soundcheck.app
+Email: dmca@getsoundcheck.app
 
 **Privacy Matters:**
-Email: privacy@soundcheck.app
+Email: privacy@getsoundcheck.app
 
 **Mailing Address:**
 SoundCheck

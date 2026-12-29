@@ -313,7 +313,7 @@ class _ProFeatureScreenState extends ConsumerState<ProFeatureScreen> {
                 children: [
                   TextButton(
                     onPressed: () =>
-                        openLink(context, 'https://soundcheck.app/terms'),
+                        openLink(context, 'https://getsoundcheck.app/terms'),
                     child: const Text(
                       'Terms of Service',
                       style: TextStyle(fontSize: 14),
@@ -325,7 +325,7 @@ class _ProFeatureScreenState extends ConsumerState<ProFeatureScreen> {
                   ),
                   TextButton(
                     onPressed: () =>
-                        openLink(context, 'https://soundcheck.app/privacy'),
+                        openLink(context, 'https://getsoundcheck.app/privacy'),
                     child: const Text(
                       'Privacy Policy',
                       style: TextStyle(fontSize: 14),

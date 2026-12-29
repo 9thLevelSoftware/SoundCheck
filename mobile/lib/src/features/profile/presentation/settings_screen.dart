@@ -148,7 +148,7 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.privacy_tip_outlined),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
-                    openLink(context, 'https://soundcheck.app/privacy');
+                    openLink(context, 'https://getsoundcheck.app/privacy');
                   },
                 ),
                 _SettingsTile(
@@ -156,7 +156,7 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.description_outlined),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
-                    openLink(context, 'https://soundcheck.app/terms');
+                    openLink(context, 'https://getsoundcheck.app/terms');
                   },
                 ),
                 _SettingsTile(
@@ -206,7 +206,7 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.support_agent_outlined),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
-                    openLink(context, 'mailto:support@soundcheck.app');
+                    openLink(context, 'mailto:support@getsoundcheck.app');
                   },
                 ),
                 const Divider(),

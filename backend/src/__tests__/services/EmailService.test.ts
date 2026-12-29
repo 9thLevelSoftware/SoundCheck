@@ -135,7 +135,7 @@ describe('EmailService', () => {
     beforeEach(() => {
       process.env.RESEND_API_KEY = 'test-api-key';
       process.env.RESEND_FROM_ADDRESS = 'SoundCheck <noreply@example.com>';
-      process.env.PASSWORD_RESET_BASE_URL = 'https://soundcheck.app';
+      process.env.PASSWORD_RESET_BASE_URL = 'https://getsoundcheck.app';
 
       // Create service with mocked Resend for these tests
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -190,8 +190,23 @@ describe('EmailService', () => {
       await emailService.sendPasswordResetEmail('user@example.com', token);
 
       const callArgs = mockResendSend.mock.calls[0][0];
-      expect(callArgs.html).toContain(`https://soundcheck.app/reset-password?token=${token}`);
+      expect(callArgs.html).toContain(`https://getsoundcheck.app/reset-password?token=${token}`);
       expect(callArgs.html).not.toContain('soundcheck://reset-password');
+    });
+
+    it('falls back to the public website when no base URL is configured', async () => {
+      mockResendSend.mockResolvedValueOnce({ data: { id: 'email-123' } });
+      delete process.env.PASSWORD_RESET_BASE_URL;
+      delete process.env.WEB_BASE_URL;
+      delete process.env.BASE_URL;
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { EmailService } = require('../../services/EmailService');
+
+      await new EmailService().sendPasswordResetEmail('user@example.com', 'token-1');
+
+      expect(mockResendSend.mock.calls[0][0].html).toContain(
+        'https://getsoundcheck.app/reset-password?token=token-1'
+      );
     });
 
     it('should log success when email is sent', async () => {
@@ -301,7 +316,7 @@ describe('EmailService', () => {
 
       const callArgs = mockResendSend.mock.calls[0][0];
       expect(callArgs.html).toContain(
-        'https://soundcheck.app/reset-password?token=token%3Cwith%3E%26%22chars'
+        'https://getsoundcheck.app/reset-password?token=token%3Cwith%3E%26%22chars'
       );
       expect(callArgs.html).not.toContain(token);
     });
@@ -311,7 +326,7 @@ describe('EmailService', () => {
     beforeEach(() => {
       process.env.RESEND_API_KEY = 'test-api-key';
       process.env.RESEND_FROM_ADDRESS = 'SoundCheck <noreply@example.com>';
-      process.env.PASSWORD_RESET_BASE_URL = 'https://soundcheck.app';
+      process.env.PASSWORD_RESET_BASE_URL = 'https://getsoundcheck.app';
 
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { Resend } = require('resend');
@@ -367,7 +382,7 @@ describe('EmailService', () => {
     beforeEach(() => {
       process.env.RESEND_API_KEY = 'test-api-key';
       process.env.RESEND_FROM_ADDRESS = 'SoundCheck <noreply@example.com>';
-      process.env.PASSWORD_RESET_BASE_URL = 'https://soundcheck.app';
+      process.env.PASSWORD_RESET_BASE_URL = 'https://getsoundcheck.app';
 
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { Resend } = require('resend');
@@ -427,7 +442,7 @@ describe('EmailService', () => {
     beforeEach(() => {
       process.env.RESEND_API_KEY = 'test-api-key';
       process.env.RESEND_FROM_ADDRESS = 'SoundCheck <noreply@example.com>';
-      process.env.PASSWORD_RESET_BASE_URL = 'https://soundcheck.app';
+      process.env.PASSWORD_RESET_BASE_URL = 'https://getsoundcheck.app';
 
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { Resend } = require('resend');
@@ -462,7 +477,7 @@ describe('EmailService', () => {
       expect(payload.html).toContain(
         'Someone tried to create an account with this email. If it was you, sign in or reset your password.'
       );
-      expect(payload.html).toContain('https://soundcheck.app/reset-password?token=reset-token');
+      expect(payload.html).toContain('https://getsoundcheck.app/reset-password?token=reset-token');
       expect(signupLogText()).not.toContain('taken@example.com');
     });
 

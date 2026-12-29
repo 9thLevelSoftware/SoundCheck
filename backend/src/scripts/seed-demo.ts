@@ -23,35 +23,35 @@ interface DemoAccountConfig {
 
 const DEMO_ACCOUNTS: DemoAccountConfig[] = [
   {
-    email: 'demo@soundcheck.app',
+    email: 'demo@getsoundcheck.app',
     username: 'demo_user',
     firstName: 'Demo',
     lastName: 'User',
     bio: 'Live music enthusiast. Catch me at a show near you!',
   },
   {
-    email: 'demo2@soundcheck.app',
+    email: 'demo2@getsoundcheck.app',
     username: 'indie_sam',
     firstName: 'Sam',
     lastName: 'Rivers',
     bio: 'Indie rock forever. 200+ shows and counting.',
   },
   {
-    email: 'demo3@soundcheck.app',
+    email: 'demo3@getsoundcheck.app',
     username: 'jazz_miles',
     firstName: 'Miles',
     lastName: 'Chen',
     bio: 'Jazz, blues, and everything in between.',
   },
   {
-    email: 'demo4@soundcheck.app',
+    email: 'demo4@getsoundcheck.app',
     username: 'metal_alex',
     firstName: 'Alex',
     lastName: 'Storm',
     bio: "If it's heavy, I'm there. Mosh pit regular.",
   },
   {
-    email: 'demo5@soundcheck.app',
+    email: 'demo5@getsoundcheck.app',
     username: 'festival_luna',
     firstName: 'Luna',
     lastName: 'Park',
@@ -71,6 +71,14 @@ async function seedAccount(
   accountIndex: number
 ): Promise<{ userId: string; eventIds: string[]; checkinIds: string[] }> {
   console.log(`\n--- Seeding account: ${config.username} (${config.email}) ---`);
+
+  // Demo accounts seeded under an older address keep their row
+  await db.query(
+    `UPDATE users SET email = $1
+     WHERE username = $2 AND is_demo = true AND email <> $1
+       AND NOT EXISTS (SELECT 1 FROM users WHERE email = $1)`,
+    [config.email, config.username]
+  );
 
   // Create or update user
   const userResult = await db.query(
@@ -192,8 +200,14 @@ async function seedAccount(
     const venueRating = i % 2 === 0 ? 3.5 + (i % 4) * 0.5 : null;
 
     const result = await db.query(
-      `INSERT INTO checkins (user_id, event_id, venue_rating, is_verified, event_date, rating)
-       VALUES ($1, $2, $3, $4, $5, 0)
+      `INSERT INTO checkins
+         (user_id, event_id, venue_id, band_id, venue_rating, is_verified, event_date, rating)
+       SELECT $1, e.id, e.venue_id, el.band_id, $3, $4, $5, 0
+       FROM events e
+       JOIN event_lineup el ON el.event_id = e.id
+       WHERE e.id = $2
+       ORDER BY el.set_order
+       LIMIT 1
        ON CONFLICT DO NOTHING
        RETURNING id`,
       [userId, eventIds[i], venueRating, isVerified, eventDate.toISOString().split('T')[0]]
