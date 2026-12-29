@@ -137,7 +137,8 @@ export class BlockService {
   }
 
   /**
-   * Returns a SQL fragment that filters out content from blocked users (bilateral).
+   * Returns a SQL fragment that filters out content from blocked users (bilateral)
+   * and from accounts that are deactivated or being deleted.
    *
    * Usage: Append this to any WHERE clause that serves user-generated content.
    * The fragment checks both directions: content author blocked by viewer,
@@ -162,6 +163,10 @@ export class BlockService {
       SELECT 1 FROM user_blocks
       WHERE (blocker_id = '${userId}'::uuid AND blocked_id = ${userColumn})
          OR (blocker_id = ${userColumn} AND blocked_id = '${userId}'::uuid)
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM users author
+      WHERE author.id = ${userColumn} AND author.is_active = false
     )`;
   }
 
