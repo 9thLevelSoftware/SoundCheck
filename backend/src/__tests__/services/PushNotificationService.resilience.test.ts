@@ -19,13 +19,14 @@ jest.mock('../../utils/logger', () => ({
   },
 }));
 
-jest.mock('firebase-admin', () => ({
-  apps: [],
+jest.mock('firebase-admin/app', () => ({
+  getApps: jest.fn(() => []),
   initializeApp: mockInitializeApp,
-  credential: {
-    cert: mockCert,
-  },
-  messaging: jest.fn(() => ({
+  cert: mockCert,
+}));
+
+jest.mock('firebase-admin/messaging', () => ({
+  getMessaging: jest.fn(() => ({
     sendEachForMulticast: mockSendEachForMulticast,
   })),
 }));

@@ -18,18 +18,23 @@ let isConfigured = false;
 
 try {
   if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const admin = require('firebase-admin');
+    // firebase-admin 14 dropped the admin.apps / admin.credential namespace
+    /* eslint-disable @typescript-eslint/no-require-imports */
+    const { cert, getApps, initializeApp } =
+      require('firebase-admin/app') as typeof import('firebase-admin/app');
+    const { getMessaging } =
+      require('firebase-admin/messaging') as typeof import('firebase-admin/messaging');
+    /* eslint-enable @typescript-eslint/no-require-imports */
     const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
 
     // Only initialize if not already initialized
-    if (admin.apps.length === 0) {
-      admin.initializeApp({
-        credential: admin.credential.cert(serviceAccount),
+    if (getApps().length === 0) {
+      initializeApp({
+        credential: cert(serviceAccount),
       });
     }
 
-    messagingInstance = admin.messaging();
+    messagingInstance = getMessaging();
     isConfigured = true;
     logger.info('[PushNotificationService] Firebase Admin initialized for FCM');
   } else {
