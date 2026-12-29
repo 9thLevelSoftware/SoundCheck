@@ -175,45 +175,7 @@ void main() {
       final container = _container(repository);
       addTearDown(container.dispose);
 
-      final toastSubscription = container.listen(
-        toastCheckInProvider,
-        (_, _) {},
-        fireImmediately: true,
-      );
-      final addSubscription = container.listen(
-        addCommentProvider,
-        (_, _) {},
-        fireImmediately: true,
-      );
-      final deleteSubscription = container.listen(
-        deleteCommentProvider,
-        (_, _) {},
-        fireImmediately: true,
-      );
-      final eventSubscription = container.listen(
-        createEventCheckInProvider,
-        (_, _) {},
-        fireImmediately: true,
-      );
-      final manualSubscription = container.listen(
-        createManualCheckInProvider,
-        (_, _) {},
-        fireImmediately: true,
-      );
-      final ratingsSubscription = container.listen(
-        submitRatingsProvider,
-        (_, _) {},
-        fireImmediately: true,
-      );
-      addTearDown(() {
-        toastSubscription.close();
-        addSubscription.close();
-        deleteSubscription.close();
-        eventSubscription.close();
-        manualSubscription.close();
-        ratingsSubscription.close();
-      });
-
+      // No listeners, as in the app: these actions are only ever read.
       expect(
         await container
             .read(toastCheckInProvider.notifier)
@@ -293,40 +255,6 @@ void main() {
       );
       final container = _container(repository);
       addTearDown(container.dispose);
-
-      final subscriptions = [
-        container.listen(
-          toastCheckInProvider,
-          (_, _) {},
-          fireImmediately: true,
-        ),
-        container.listen(addCommentProvider, (_, _) {}, fireImmediately: true),
-        container.listen(
-          deleteCommentProvider,
-          (_, _) {},
-          fireImmediately: true,
-        ),
-        container.listen(
-          createEventCheckInProvider,
-          (_, _) {},
-          fireImmediately: true,
-        ),
-        container.listen(
-          createManualCheckInProvider,
-          (_, _) {},
-          fireImmediately: true,
-        ),
-        container.listen(
-          submitRatingsProvider,
-          (_, _) {},
-          fireImmediately: true,
-        ),
-      ];
-      addTearDown(() {
-        for (final subscription in subscriptions) {
-          subscription.close();
-        }
-      });
 
       expect(
         await container
@@ -473,8 +401,11 @@ class _FakeCheckInRepository extends CheckInRepository {
   Either<Failure, T> _query<T>(T value) =>
       queryFailure == null ? Right(value) : Left(queryFailure!);
 
-  Either<Failure, T> _command<T>(T value) =>
-      commandFailure == null ? Right(value) : Left(commandFailure!);
+  /// Takes a moment, as a request does.
+  Future<Either<Failure, T>> _command<T>(T value) async {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    return commandFailure == null ? Right(value) : Left(commandFailure!);
+  }
 
   @override
   Future<Either<Failure, List<VibeTag>>> getVibeTags() async =>

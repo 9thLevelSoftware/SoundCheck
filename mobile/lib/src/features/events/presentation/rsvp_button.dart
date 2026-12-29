@@ -24,7 +24,11 @@ class _RsvpButtonState extends ConsumerState<RsvpButton> {
     setState(() => _isToggling = true);
 
     try {
-      await ref.read(rsvpRepositoryProvider).toggleRsvp(widget.eventId);
+      final result = await ref
+          .read(rsvpRepositoryProvider)
+          .toggleRsvp(widget.eventId);
+      result.fold((failure) => throw failure, (_) {});
+      if (!mounted) return;
       // Invalidate to refresh RSVP state from server
       ref.invalidate(userRsvpsProvider);
       ref.invalidate(friendsGoingProvider(widget.eventId));

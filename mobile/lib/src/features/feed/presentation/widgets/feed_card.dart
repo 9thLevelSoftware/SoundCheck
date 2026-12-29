@@ -7,16 +7,17 @@ import '../../../../core/providers/providers.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/brand_widgets.dart';
 import '../../../../shared/utils/a11y_utils.dart';
+import '../../../../shared/utils/date_formatter.dart';
+import '../../../checkins/presentation/providers/checkin_providers.dart';
 import '../../../reporting/presentation/widgets/report_bottom_sheet.dart';
 import '../../domain/feed_item.dart';
 
 /// Untappd-style balanced feed card showing user + event info + photo + badge indicator
 /// Ratings and badges are behind a tap (detail view), not on the card surface
 class FeedCard extends ConsumerWidget {
-  const FeedCard({required this.item, super.key, this.onToast});
+  const FeedCard({required this.item, super.key});
 
   final FeedItem item;
-  final VoidCallback? onToast;
 
   String _getTimeAgo(String createdAt) {
     try {
@@ -123,7 +124,7 @@ class FeedCard extends ConsumerWidget {
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
-                                item.eventDate!,
+                                DateFormatter.formatDate(item.eventDate!),
                                 style: const TextStyle(
                                   color: AppTheme.textSecondary,
                                   fontSize: 13,
@@ -210,7 +211,12 @@ class FeedCard extends ConsumerWidget {
                           label: '${item.toastCount}',
                           isActive: item.hasUserToasted,
                           activeColor: AppTheme.toastGold,
-                          onTap: onToast ?? () {},
+                          onTap: () => toggleToast(
+                            context,
+                            ref,
+                            item.checkinId,
+                            hasToasted: item.hasUserToasted,
+                          ),
                           semanticLabel: toastButtonSemantics(
                             hasToasted: item.hasUserToasted,
                           ),

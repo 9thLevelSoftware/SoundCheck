@@ -18,10 +18,7 @@ ClaimRepository claimRepository(Ref ref) {
 Future<List<VerificationClaim>> myClaims(Ref ref) async {
   final repo = ref.watch(claimRepositoryProvider);
   final result = await repo.getMyClaims();
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (claims) => claims,
-  );
+  return result.fold((failure) => throw failure, (claims) => claims);
 }
 
 /// Entity stats for a claimed venue or band.
@@ -34,8 +31,5 @@ Future<Map<String, dynamic>> entityStats(
 ) async {
   final repo = ref.watch(claimRepositoryProvider);
   final result = await repo.getEntityStats(entityType, entityId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (stats) => stats,
-  );
+  return result.fold((failure) => throw failure, (stats) => stats);
 }

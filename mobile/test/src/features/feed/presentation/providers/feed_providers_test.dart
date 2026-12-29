@@ -32,6 +32,15 @@ void main() {
       expect((await container.read(globalFeedProvider.future)).ids, [
         'global-1',
       ]);
+      final feed = container.read(globalFeedProvider.notifier);
+      feed.setToasted('checkin-global-1', toasted: true);
+      feed.setToasted('checkin-global-1', toasted: true);
+      var card = container.read(globalFeedProvider).requireValue.single;
+      expect((card.hasUserToasted, card.toastCount), (true, 1));
+      feed.setToasted('checkin-global-1', toasted: false);
+      card = container.read(globalFeedProvider).requireValue.single;
+      expect((card.hasUserToasted, card.toastCount), (false, 0));
+
       await container.read(globalFeedProvider.notifier).loadMore();
       expect(container.read(globalFeedProvider).requireValue.ids, [
         'global-1',

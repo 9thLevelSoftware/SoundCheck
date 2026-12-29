@@ -17,28 +17,19 @@ WrappedRepository wrappedRepository(Ref ref) {
 Future<WrappedStats> wrappedStats(Ref ref, int year) async {
   final repo = ref.watch(wrappedRepositoryProvider);
   final result = await repo.getWrappedStats(year);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (stats) => stats,
-  );
+  return result.fold((failure) => throw failure, (stats) => stats);
 }
 
 @riverpod
 Future<WrappedStats> wrappedDetail(Ref ref, int year) async {
   final repo = ref.watch(wrappedRepositoryProvider);
   final result = await repo.getWrappedDetailStats(year);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (stats) => stats,
-  );
+  return result.fold((failure) => throw failure, (stats) => stats);
 }
 
 @riverpod
 Future<ShareCardUrls> wrappedSummaryCard(Ref ref, int year) async {
   final repo = ref.watch(wrappedRepositoryProvider);
   final result = await repo.generateSummaryCard(year);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (urls) => urls,
-  );
+  return result.fold((failure) => throw failure, (urls) => urls);
 }

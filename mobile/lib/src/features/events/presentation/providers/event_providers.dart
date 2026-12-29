@@ -18,10 +18,7 @@ RsvpRepository rsvpRepository(Ref ref) {
 Future<Set<String>> userRsvps(Ref ref) async {
   final repo = ref.watch(rsvpRepositoryProvider);
   final result = await repo.getUserRsvps();
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (eventIds) => eventIds,
-  );
+  return result.fold((failure) => throw failure, (eventIds) => eventIds);
 }
 
 /// Friends going to a specific event (family provider keyed by eventId).
@@ -30,8 +27,5 @@ Future<Set<String>> userRsvps(Ref ref) async {
 Future<FriendsGoingData> friendsGoing(Ref ref, String eventId) async {
   final repo = ref.watch(rsvpRepositoryProvider);
   final result = await repo.getFriendsGoing(eventId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (data) => data,
-  );
+  return result.fold((failure) => throw failure, (data) => data);
 }

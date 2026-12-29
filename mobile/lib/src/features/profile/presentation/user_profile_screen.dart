@@ -293,7 +293,7 @@ class UserProfileScreen extends ConsumerWidget {
         final result = isCurrentlyBlocked
             ? await repo.unblockUser(userId)
             : await repo.blockUser(userId);
-        result.fold((failure) => throw Exception(failure.message), (_) {});
+        result.fold((failure) => throw failure, (_) {});
         // Refresh block status to toggle button immediately
         ref.invalidate(blockStatusProvider(userId));
         // Refresh blocked users list if it was previously fetched

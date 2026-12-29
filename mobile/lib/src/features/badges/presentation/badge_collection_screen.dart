@@ -417,7 +417,9 @@ class _BadgeCard extends ConsumerWidget {
                 const SizedBox(height: 2),
                 // Progress text
                 Text(
-                  '${progress.currentValue}/${progress.requirementValue}',
+                  isEarned
+                      ? 'Earned'
+                      : '${progress.currentValue}/${progress.requirementValue}',
                   style: const TextStyle(
                     fontSize: 10,
                     color: AppTheme.textTertiary,
@@ -428,7 +430,7 @@ class _BadgeCard extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
-                      '${rarity!.rarityPct.toStringAsFixed(1)}% of users',
+                      '${rarity!.rarityPct.toStringAsFixed(rarity!.rarityPct % 1 == 0 ? 0 : 1)}% of users',
                       style: const TextStyle(
                         fontSize: 9,
                         fontStyle: FontStyle.italic,

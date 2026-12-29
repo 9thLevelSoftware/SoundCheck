@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/error/failures.dart';
 import '../../../core/providers/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/services/location_service.dart';
@@ -114,7 +115,13 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
     return nearbyEventsAsync.when(
       data: (events) {
         if (events.isEmpty) {
-          return _buildNoEventsState();
+          return _buildEmptyState(
+            title: 'No shows near you right now',
+            message:
+                'At a show that is not listed? Check in manually with the band and venue.',
+            actionLabel: 'Look again',
+            onAction: () => ref.invalidate(nearbyEventsProvider),
+          );
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,83 +204,106 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
           ],
         ),
       ),
-      error: (error, stack) => _buildNoEventsState(),
+      error: (error, stack) => error is LocationFailure
+          ? _buildLocationNeededState()
+          : _buildEmptyState(
+              title: "We couldn't load shows near you",
+              message: error is Failure
+                  ? error.message
+                  : 'Something went wrong. Please try again.',
+              actionLabel: 'Try again',
+              onAction: () => ref.invalidate(nearbyEventsProvider),
+            ),
     );
   }
 
-  Widget _buildNoEventsState() {
+  Widget _buildLocationNeededState() => _buildEmptyState(
+    title: 'Where are you?',
+    message:
+        'SoundCheck needs your location to find the show you are at. You can also check in manually.',
+    actionLabel: 'Use my location',
+    onAction: _enableLocation,
+  );
+
+  Future<void> _enableLocation() async {
+    try {
+      // First check if location services are enabled at all
+      final serviceEnabled = await LocationService.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Location services are disabled. Please enable GPS in your device settings.',
+              ),
+            ),
+          );
+          await LocationService.openLocationSettings();
+        }
+        return;
+      }
+
+      // Check current permission
+      final currentPerm = await LocationService.checkPermission();
+      if (currentPerm == LocationPermission.deniedForever) {
+        // Must open app settings — Android won't show dialog again
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Opening app settings — please enable Location permission.',
+              ),
+            ),
+          );
+        }
+        await LocationService.openAppSettings();
+        // After returning from settings, re-check
+        if (mounted) {
+          final newPerm = await LocationService.checkPermission();
+          if (LocationService.hasPermission(newPerm)) {
+            ref.invalidate(nearbyEventsProvider);
+          }
+        }
+        return;
+      }
+
+      final perm = await LocationService.requestPermission();
+      if (LocationService.hasPermission(perm) && mounted) {
+        ref.invalidate(nearbyEventsProvider);
+      } else if (perm == LocationPermission.deniedForever && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Location permission denied. Please enable it in app settings.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not get your location. Please try again.'),
+          ),
+        );
+      }
+    }
+  }
+
+  Widget _buildEmptyState({
+    required String title,
+    required String message,
+    required String actionLabel,
+    required VoidCallback onAction,
+  }) {
     return Column(
       children: [
         Expanded(
           child: FlashEmptyState(
-            title: 'No shows near you right now',
-            message:
-                'Try checking in manually or make sure location services are enabled.',
-            actionLabel: 'Grant location access',
-            onAction: () async {
-              try {
-                // First check if location services are enabled at all
-                final serviceEnabled =
-                    await LocationService.isLocationServiceEnabled();
-                if (!serviceEnabled) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Location services are disabled. Please enable GPS in your device settings.',
-                        ),
-                      ),
-                    );
-                    await LocationService.openLocationSettings();
-                  }
-                  return;
-                }
-
-                // Check current permission
-                final currentPerm = await LocationService.checkPermission();
-                if (currentPerm == LocationPermission.deniedForever) {
-                  // Must open app settings — Android won't show dialog again
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Opening app settings — please enable Location permission.',
-                        ),
-                      ),
-                    );
-                  }
-                  await LocationService.openAppSettings();
-                  // After returning from settings, re-check
-                  if (mounted) {
-                    final newPerm = await LocationService.checkPermission();
-                    if (LocationService.hasPermission(newPerm)) {
-                      ref.invalidate(nearbyEventsProvider);
-                    }
-                  }
-                  return;
-                }
-
-                final perm = await LocationService.requestPermission();
-                if (LocationService.hasPermission(perm) && mounted) {
-                  ref.invalidate(nearbyEventsProvider);
-                } else if (perm == LocationPermission.deniedForever &&
-                    mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Location permission denied. Please enable it in app settings.',
-                      ),
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text('Location error: $e')));
-                }
-              }
-            },
+            title: title,
+            message: message,
+            actionLabel: actionLabel,
+            onAction: onAction,
           ),
         ),
         SafeArea(
@@ -342,6 +372,7 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
               content: Text(
                 "You're checked in, but the photos did not upload. "
                 'You can add them again below.',
+                style: TextStyle(color: Colors.black87),
               ),
               backgroundColor: AppTheme.warning,
             ),
@@ -383,6 +414,7 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
             isDuplicate
                 ? "You've already checked in to this band here today"
                 : error,
+            style: isDuplicate ? const TextStyle(color: Colors.black87) : null,
           ),
           backgroundColor: isDuplicate ? AppTheme.warning : AppTheme.error,
         ),

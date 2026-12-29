@@ -470,7 +470,7 @@ class _UserSearchTile extends StatelessWidget {
           ],
         ),
         subtitle: Text(
-          '@${user.username} \u00B7 ${user.totalCheckins} shows',
+          '@${user.username} \u00B7 ${user.totalCheckins} ${user.totalCheckins == 1 ? 'show' : 'shows'}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: AppTheme.textTertiary),

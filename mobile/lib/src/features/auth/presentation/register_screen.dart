@@ -449,7 +449,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ],
                     ),
                   )
-                : _SignupAcknowledgement(message: _signupMessage!),
+                : const _SignupAcknowledgement(),
           ),
         ),
       ),
@@ -458,9 +458,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 }
 
 class _SignupAcknowledgement extends StatelessWidget {
-  const _SignupAcknowledgement({required this.message});
-
-  final String message;
+  const _SignupAcknowledgement();
 
   @override
   Widget build(BuildContext context) {
@@ -480,14 +478,6 @@ class _SignupAcknowledgement extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppTheme.spacing16),
-        Text(
-          message,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyLarge?.copyWith(color: AppTheme.textSecondary),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppTheme.spacing8),
         Text(
           'Use the password you just chose. If you already had an account, check your email.',
           style: Theme.of(

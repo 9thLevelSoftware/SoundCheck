@@ -65,9 +65,7 @@ void main() {
     expect(find.text('SoundCheck Unlimited'), findsNWidgets(2));
     expect(find.text('Unlock the full concert experience.'), findsOneWidget);
     expect(
-      find.text(
-        'Plans are configured in RevenueCat and will appear here when available.',
-      ),
+      find.text('Plans are not available right now. Please check back later.'),
       findsOneWidget,
     );
     expect(find.text('View plans'), findsOneWidget);

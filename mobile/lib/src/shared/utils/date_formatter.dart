@@ -4,21 +4,21 @@ import 'package:intl/intl.dart';
 class DateFormatter {
   DateFormatter._();
 
-  /// Format date to "MMM dd, yyyy" (e.g., "Jan 15, 2024")
+  /// Format date to "MMM d, yyyy" (e.g., "Jan 15, 2024")
   static String formatDate(String dateString) {
     try {
       final date = DateTime.parse(dateString);
-      return DateFormat('MMM dd, yyyy').format(date);
+      return DateFormat('MMM d, yyyy').format(date);
     } catch (e) {
       return dateString;
     }
   }
 
-  /// Format date to "MMM dd, yyyy HH:mm" (e.g., "Jan 15, 2024 14:30")
+  /// Format date to "MMM d, yyyy HH:mm" (e.g., "Jan 15, 2024 14:30")
   static String formatDateTime(String dateString) {
     try {
       final date = DateTime.parse(dateString);
-      return DateFormat('MMM dd, yyyy HH:mm').format(date);
+      return DateFormat('MMM d, yyyy HH:mm').format(date);
     } catch (e) {
       return dateString;
     }

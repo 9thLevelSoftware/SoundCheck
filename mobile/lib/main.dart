@@ -31,9 +31,16 @@ void main() {
       CrashReportingService.captureException(details.exception, details.stack);
     };
 
-    runApp(const ProviderScope(child: SoundCheckApp()));
+    runApp(
+      const ProviderScope(retry: showErrorsAtOnce, child: SoundCheckApp()),
+    );
   }, CrashReportingService.captureException);
 }
+
+/// Riverpod would run a failed provider again up to ten times, with a spinner
+/// on the screen for over half a minute. [DioClient] already retries a request
+/// that got no answer, so show the error and let the user retry.
+Duration? showErrorsAtOnce(int retryCount, Object error) => null;
 
 class SoundCheckApp extends ConsumerWidget {
   const SoundCheckApp({super.key});

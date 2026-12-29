@@ -141,7 +141,7 @@ class VenueCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          '${venue.totalCheckins} check-ins',
+                          '${venue.totalCheckins} ${venue.totalCheckins == 1 ? 'check-in' : 'check-ins'}',
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 12,

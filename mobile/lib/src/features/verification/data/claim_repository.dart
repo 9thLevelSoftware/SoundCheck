@@ -61,7 +61,7 @@ class ClaimRepository {
   Failure _mapErrorToFailure(Object e) {
     if (e is Failure) return e;
     if (e is DioException) return DioClient.handleDioError(e);
-    return ServerFailure('Unexpected error: $e');
+    return unexpectedFailure(e);
   }
 
   /// Submit a new claim for a venue or band.

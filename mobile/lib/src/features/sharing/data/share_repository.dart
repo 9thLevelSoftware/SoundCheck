@@ -25,7 +25,7 @@ class ShareRepository {
   Failure _mapErrorToFailure(Object e) {
     if (e is Failure) return e;
     if (e is DioException) return DioClient.handleDioError(e);
-    return ServerFailure('Unexpected error: $e');
+    return unexpectedFailure(e);
   }
 
   /// Request server to generate check-in share card images.
