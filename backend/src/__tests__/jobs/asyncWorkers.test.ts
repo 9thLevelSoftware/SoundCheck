@@ -168,6 +168,27 @@ describe('async worker producer/consumer contracts', () => {
   });
 
   describe('event sync', () => {
+    const showAlerts = { sendReminders: jest.fn(), sendWishlistAlerts: jest.fn() } as any;
+    const createShowAlertService = () => showAlerts;
+
+    it.each([
+      [QueueContracts.eventSync.jobs.showReminders, 'sendReminders'],
+      [QueueContracts.eventSync.jobs.wishlistAlerts, 'sendWishlistAlerts'],
+    ])('routes %s', async (name, method) => {
+      const runSync = jest.fn();
+      await processEventSyncJob(
+        { id: 'job-11', name, data: {} },
+        {
+          createShowAlertService,
+          createEventSyncService: () => ({ runSync }) as any,
+          runRetention: jest.fn() as any,
+          now: () => 950,
+        }
+      );
+      expect(showAlerts[method]).toHaveBeenCalledTimes(1);
+      expect(runSync).not.toHaveBeenCalled();
+    });
+
     it.each([
       QueueContracts.eventSync.jobs.scheduledSync,
       QueueContracts.eventSync.jobs.checkCancellations,
@@ -177,6 +198,7 @@ describe('async worker producer/consumer contracts', () => {
       await processEventSyncJob(
         { id: 'job-6', name, data: {} },
         {
+          createShowAlertService,
           createEventSyncService: () => ({ runSync }),
           runRetention: jest.fn(),
           now: () => 500,
@@ -196,6 +218,7 @@ describe('async worker producer/consumer contracts', () => {
           data: { regionId: 'new-york' },
         },
         {
+          createShowAlertService,
           createEventSyncService: () => ({ runSync }),
           runRetention: jest.fn(),
           now: () => 600,
@@ -216,6 +239,7 @@ describe('async worker producer/consumer contracts', () => {
           data: {},
         },
         {
+          createShowAlertService,
           createEventSyncService: () => ({ runSync }),
           runRetention,
           now: () => 700,
@@ -233,6 +257,7 @@ describe('async worker producer/consumer contracts', () => {
       await processEventSyncJob(
         { id: 'job-9', name: 'unexpected-job', data: {} },
         {
+          createShowAlertService,
           createEventSyncService: () => ({ runSync }),
           runRetention,
           now: () => 800,
@@ -254,6 +279,7 @@ describe('async worker producer/consumer contracts', () => {
             data: { regionId: 'boston' },
           },
           {
+            createShowAlertService,
             createEventSyncService: () => ({
               runSync: jest.fn().mockRejectedValue(failure),
             }),

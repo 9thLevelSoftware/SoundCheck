@@ -246,6 +246,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(google, hasGoogle ? findsOneWidget : findsNothing);
         expect(apple, hasApple ? findsOneWidget : findsNothing);
+        expect(
+          find.text('OR'),
+          hasGoogle || hasApple ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.textContaining('you agree to the Terms'),
+          hasGoogle || hasApple ? findsOneWidget : findsNothing,
+        );
       }
     });
 

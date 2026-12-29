@@ -8,6 +8,7 @@ import '../../../core/providers/providers.dart';
 import '../../../core/error/failures.dart';
 import '../../../shared/widgets/brand_widgets.dart';
 import '../../../shared/utils/validators.dart';
+import 'legal_notice.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -409,7 +410,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             return null;
                           },
                         ),
-                        const SizedBox(height: AppTheme.spacing32),
+                        const SizedBox(height: AppTheme.spacing24),
+                        const LegalNotice(action: 'creating an account'),
+                        const SizedBox(height: AppTheme.spacing16),
 
                         // Register Button
                         ElevatedButton(

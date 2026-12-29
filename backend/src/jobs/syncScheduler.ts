@@ -4,6 +4,7 @@
  * Registers BullMQ job schedulers for automatic event syncing:
  *   - 'scheduled-sync': Every 4 hours (main sync)
  *   - 'check-cancellations': Daily at 6 AM UTC (cancellation check)
+ *   - 'show-reminders' (hourly) and 'wishlist-alerts' (daily): show notifications
  *
  * Calling registerSyncJobs() on every server start is safe: each schedule is
  * upserted under a fixed id, so it never creates duplicates.
@@ -49,8 +50,22 @@ export async function registerSyncJobs(): Promise<void> {
       { name: QueueContracts.eventSync.jobs.retentionCleanup }
     );
 
+    // Reminders go out in the venue's morning, so check every hour
+    await eventSyncQueue.upsertJobScheduler(
+      'hourly-show-reminders',
+      { pattern: '10 * * * *', tz: 'UTC' },
+      { name: QueueContracts.eventSync.jobs.showReminders }
+    );
+
+    // Daytime across the Americas and evening in Europe
+    await eventSyncQueue.upsertJobScheduler(
+      'daily-wishlist-alerts',
+      { pattern: '20 17 * * *', tz: 'UTC' },
+      { name: QueueContracts.eventSync.jobs.wishlistAlerts }
+    );
+
     logger.info(
-      'Registered sync jobs: scheduled-sync (every 4h), check-cancellations (daily 6AM UTC), retention-cleanup (daily 3AM UTC)'
+      'Registered sync jobs: scheduled-sync (every 4h), check-cancellations (daily 6AM UTC), retention-cleanup (daily 3AM UTC), show-reminders (hourly), wishlist-alerts (daily 5:20PM UTC)'
     );
   } catch (err) {
     logger.error('Failed to register sync jobs', {

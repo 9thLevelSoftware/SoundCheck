@@ -8,6 +8,7 @@ import '../../../shared/widgets/brand_widgets.dart';
 import '../../../shared/utils/validators.dart';
 import '../../../shared/utils/haptic_feedback.dart';
 import '../data/social_auth_service.dart';
+import 'legal_notice.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({
@@ -369,44 +370,53 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                         const SizedBox(height: AppTheme.spacing32),
 
-                        // Divider
-                        Row(
-                          children: [
-                            const Expanded(child: Divider()),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
+                        if (showApple || showGoogle) ...[
+                          // Divider
+                          Row(
+                            children: [
+                              const Expanded(child: Divider()),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                child: Text(
+                                  'OR',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: AppTheme.textSecondary),
+                                ),
                               ),
-                              child: Text(
-                                'OR',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: AppTheme.textSecondary),
-                              ),
-                            ),
-                            const Expanded(child: Divider()),
-                          ],
-                        ),
-
-                        const SizedBox(height: AppTheme.spacing24),
-
-                        // Social Login Buttons
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (showApple) ...[
-                              _SocialLoginButton(
-                                icon: Icons.apple,
-                                onTap: _isLoading ? null : _handleAppleSignIn,
-                              ),
-                              if (showGoogle) const SizedBox(width: 24),
+                              const Expanded(child: Divider()),
                             ],
-                            if (showGoogle)
-                              _SocialLoginButton(
-                                icon: Icons.g_mobiledata, // Google icon
-                                onTap: _isLoading ? null : _handleGoogleSignIn,
-                              ),
-                          ],
-                        ),
+                          ),
+
+                          const SizedBox(height: AppTheme.spacing24),
+
+                          // Social Login Buttons
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (showApple) ...[
+                                _SocialLoginButton(
+                                  icon: Icons.apple,
+                                  onTap: _isLoading ? null : _handleAppleSignIn,
+                                ),
+                                if (showGoogle) const SizedBox(width: 24),
+                              ],
+                              if (showGoogle)
+                                _SocialLoginButton(
+                                  icon: Icons.g_mobiledata, // Google icon
+                                  onTap: _isLoading
+                                      ? null
+                                      : _handleGoogleSignIn,
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: AppTheme.spacing16),
+                          // The first sign-in this way creates the account
+                          const LegalNotice(
+                            action: 'signing in with Google or Apple',
+                          ),
+                        ],
 
                         const SizedBox(height: AppTheme.spacing32),
 

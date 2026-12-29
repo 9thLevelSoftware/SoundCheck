@@ -606,6 +606,25 @@ void main() {
         _ok(await repo.cancelDeletion());
       });
 
+      test('logging out ends the session on the server', () async {
+        final account = await _signUp(
+          'out${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}',
+        );
+        final session = await account.client.authSessionStore.readSession();
+        final auth = AuthRepository(
+          dioClient: account.client,
+          secureStorage: _MemoryStorage(),
+        );
+        _ok(await auth.logout());
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        final refresh = await Dio().post<dynamic>(
+          'http://localhost:3000/api/tokens/refresh',
+          data: {'refreshToken': session!.refreshToken},
+          options: Options(validateStatus: (_) => true),
+        );
+        expect(refresh.statusCode, 401);
+      });
+
       test('check-in deletion', () async {
         _ok(
           await CheckInRepository(

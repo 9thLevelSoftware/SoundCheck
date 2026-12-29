@@ -26,6 +26,8 @@ void main() {
       );
 
       expect(find.text('Join SoundCheck'), findsOneWidget);
+      expect(find.textContaining('you agree to the Terms'), findsOneWidget);
+      expect(find.text('Privacy Policy'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, 'Email *'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, 'Username *'), findsOneWidget);
       expect(

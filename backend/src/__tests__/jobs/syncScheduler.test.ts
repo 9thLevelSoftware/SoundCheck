@@ -20,6 +20,8 @@ describe('registerSyncJobs', () => {
         { pattern: '0 3 * * *', tz: 'UTC' },
         { name: 'retention-cleanup' },
       ],
+      ['hourly-show-reminders', { pattern: '10 * * * *', tz: 'UTC' }, { name: 'show-reminders' }],
+      ['daily-wishlist-alerts', { pattern: '20 17 * * *', tz: 'UTC' }, { name: 'wishlist-alerts' }],
     ]);
   });
 });
