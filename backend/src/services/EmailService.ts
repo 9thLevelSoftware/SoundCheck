@@ -224,7 +224,7 @@ export class EmailService {
       process.env.PASSWORD_RESET_BASE_URL ||
       process.env.WEB_BASE_URL ||
       process.env.BASE_URL ||
-      'https://soundcheck.app'
+      'https://getsoundcheck.app'
     ).replace(/\/+$/, '');
   }
 

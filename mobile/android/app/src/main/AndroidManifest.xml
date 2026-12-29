@@ -65,7 +65,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="soundcheck.app"
+                    android:host="getsoundcheck.app"
                     android:pathPrefix="/reset-password" />
             </intent-filter>
             <!-- Non-sensitive compatibility handler for legacy app routes. -->

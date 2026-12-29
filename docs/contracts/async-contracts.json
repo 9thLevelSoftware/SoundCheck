@@ -89,7 +89,7 @@
           "file": "backend/src/__tests__/services/EmailService.test.ts",
           "contains": [
             "should construct a verified HTTPS reset URL with encoded token",
-            "https://soundcheck.app/reset-password?token=",
+            "https://getsoundcheck.app/reset-password?token=",
             "should handle tokens with special characters"
           ]
         }

@@ -138,7 +138,7 @@ end
 def localized_app_info
   {
     "default" => compact_hash({
-      feedback_email: ENV.fetch("BETA_APP_FEEDBACK_EMAIL", "support@soundcheck.app"),
+      feedback_email: ENV.fetch("BETA_APP_FEEDBACK_EMAIL", "support@getsoundcheck.app"),
       marketing_url: metadata_text("marketing_url.txt"),
       privacy_policy_url: metadata_text("privacy_url.txt"),
       description: metadata_text("description.txt")
@@ -250,7 +250,7 @@ platform :ios do
       ipa: IPA_PATH,
       changelog: metadata_text("release_notes.txt"),
       beta_app_description: metadata_text("description.txt"),
-      beta_app_feedback_email: ENV.fetch("BETA_APP_FEEDBACK_EMAIL", "support@soundcheck.app"),
+      beta_app_feedback_email: ENV.fetch("BETA_APP_FEEDBACK_EMAIL", "support@getsoundcheck.app"),
       localized_app_info: localized_app_info,
       localized_build_info: localized_build_info,
       submit_beta_review: truthy_env("SUBMIT_BETA_REVIEW"),

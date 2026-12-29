@@ -22,7 +22,7 @@ See `.env.example` for the full list with tiers and descriptions.
 | `DATABASE_URL` | (auto-provisioned) | Railway Postgres plugin sets this |
 | `JWT_SECRET` | `openssl rand -hex 32` | Rotate on any suspected leak |
 | `NODE_ENV` | `production` | Must be `production` — controls CORS, error responses, logging |
-| `CORS_ORIGIN` | `https://soundcheck.app` | Never use `*` in production |
+| `CORS_ORIGIN` | `https://getsoundcheck.app` | Never use `*` in production |
 | `SENTRY_DSN` | `https://xxx@o123.ingest.sentry.io/456` | See [Sentry Setup](#sentry-setup) |
 | `REDIS_URL` | (auto-provisioned) | Railway Redis plugin sets this. Also set an eviction policy; see [Redis eviction](#redis-eviction) |
 | `ENABLE_WEBSOCKET` | `true` | Required for real-time features |

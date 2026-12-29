@@ -75,8 +75,8 @@ import GlassPanel from '../components/GlassPanel.astro';
         <p class="font-body text-xs text-muted">
           This opens your email app with the request filled in. Send it from your account's address so
           we can confirm it is you. If nothing opens, write to
-          <a href="mailto:privacy@soundcheck.app" class="text-cyan hover:underline"
-            >privacy@soundcheck.app</a
+          <a href="mailto:privacy@getsoundcheck.app" class="text-cyan hover:underline"
+            >privacy@getsoundcheck.app</a
           >.
         </p>
       </form>
@@ -94,6 +94,6 @@ import GlassPanel from '../components/GlassPanel.astro';
     const body = encodeURIComponent(
       `Please delete my SoundCheck account associated with: ${email}\n\nReason: ${reason || '(not provided)'}`,
     );
-    window.location.href = `mailto:privacy@soundcheck.app?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:privacy@getsoundcheck.app?subject=${subject}&body=${body}`;
   });
 </script>

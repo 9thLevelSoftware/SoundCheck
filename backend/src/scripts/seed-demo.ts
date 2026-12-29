@@ -23,35 +23,35 @@ interface DemoAccountConfig {
 
 const DEMO_ACCOUNTS: DemoAccountConfig[] = [
   {
-    email: 'demo@soundcheck.app',
+    email: 'demo@getsoundcheck.app',
     username: 'demo_user',
     firstName: 'Demo',
     lastName: 'User',
     bio: 'Live music enthusiast. Catch me at a show near you!',
   },
   {
-    email: 'demo2@soundcheck.app',
+    email: 'demo2@getsoundcheck.app',
     username: 'indie_sam',
     firstName: 'Sam',
     lastName: 'Rivers',
     bio: 'Indie rock forever. 200+ shows and counting.',
   },
   {
-    email: 'demo3@soundcheck.app',
+    email: 'demo3@getsoundcheck.app',
     username: 'jazz_miles',
     firstName: 'Miles',
     lastName: 'Chen',
     bio: 'Jazz, blues, and everything in between.',
   },
   {
-    email: 'demo4@soundcheck.app',
+    email: 'demo4@getsoundcheck.app',
     username: 'metal_alex',
     firstName: 'Alex',
     lastName: 'Storm',
     bio: "If it's heavy, I'm there. Mosh pit regular.",
   },
   {
-    email: 'demo5@soundcheck.app',
+    email: 'demo5@getsoundcheck.app',
     username: 'festival_luna',
     firstName: 'Luna',
     lastName: 'Park',

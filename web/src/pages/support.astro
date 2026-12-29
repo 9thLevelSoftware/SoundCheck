@@ -24,8 +24,8 @@ const faqs = [
       <h1 class="font-display text-4xl font-black text-chrome">Support</h1>
       <p class="mt-4 font-body text-silver">
         We're here to help. Reach out anytime at
-        <a href="mailto:support@soundcheck.app" class="text-cyan hover:underline"
-          >support@soundcheck.app</a
+        <a href="mailto:support@getsoundcheck.app" class="text-cyan hover:underline"
+          >support@getsoundcheck.app</a
         >.
       </p>
     </header>
@@ -76,8 +76,8 @@ const faqs = [
           <button type="submit" class="btn-neon">Write email</button>
           <p class="font-body text-xs text-muted">
             This opens your email app with the message filled in. If nothing opens, write to
-            <a href="mailto:support@soundcheck.app" class="text-cyan hover:underline"
-              >support@soundcheck.app</a
+            <a href="mailto:support@getsoundcheck.app" class="text-cyan hover:underline"
+              >support@getsoundcheck.app</a
             >. For account deletion, use the
             <a href="/delete-account" class="text-cyan hover:underline">delete account page</a>.
           </p>
@@ -95,6 +95,6 @@ const faqs = [
     const message = (document.getElementById('message') as HTMLTextAreaElement).value;
     const subject = encodeURIComponent(`Support request from ${email}`);
     const body = encodeURIComponent(message);
-    window.location.href = `mailto:support@soundcheck.app?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:support@getsoundcheck.app?subject=${subject}&body=${body}`;
   });
 </script>

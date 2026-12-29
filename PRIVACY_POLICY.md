@@ -124,7 +124,7 @@ We may disclose your information if required by law:
 #### 3. Delete Your Data
 - Delete individual check-ins or comments
 - Request deletion of your entire account
-- Contact us at support@soundcheck.app to request data deletion
+- Contact us at support@getsoundcheck.app to request data deletion
 
 #### 4. Control Location Access
 - Enable or disable location services at any time
@@ -140,7 +140,7 @@ We may disclose your information if required by law:
 
 ### To Exercise Your Rights:
 - In-app settings for most privacy controls
-- Email us at privacy@soundcheck.app for data requests
+- Email us at privacy@getsoundcheck.app for data requests
 - We will respond to requests within 30 days
 
 ## Data Security
@@ -169,7 +169,7 @@ If we discover that a child under 13 has provided us with personal information:
 - We will terminate the account
 - We will notify the user via email
 
-If you believe a child under 13 has created an account, please contact us at support@soundcheck.app.
+If you believe a child under 13 has created an account, please contact us at support@getsoundcheck.app.
 
 ## Third-Party Data Processors
 
@@ -235,7 +235,7 @@ If you are a California resident, you have additional rights under the Californi
 - **Right to Opt-Out:** Opt out of the sale of personal information (we don't sell data)
 - **Right to Non-Discrimination:** Equal service regardless of privacy choices
 
-To exercise your CCPA rights, contact us at privacy@soundcheck.app.
+To exercise your CCPA rights, contact us at privacy@getsoundcheck.app.
 
 ## European Privacy Rights (GDPR)
 
@@ -250,7 +250,7 @@ If you are located in the European Economic Area (EEA), you have rights under th
 - **Right to Object:** Object to certain data processing activities
 - **Right to Withdraw Consent:** Withdraw consent at any time
 
-To exercise your GDPR rights, contact us at privacy@soundcheck.app.
+To exercise your GDPR rights, contact us at privacy@getsoundcheck.app.
 
 ### Legal Basis for Processing:
 - **Consent:** You have given explicit consent
@@ -271,9 +271,9 @@ You can control some of these through your device settings.
 
 If you have questions, concerns, or requests regarding this Privacy Policy or our data practices:
 
-**Email:** privacy@soundcheck.app
-**Support:** support@soundcheck.app
-**Website:** https://soundcheck.app
+**Email:** privacy@getsoundcheck.app
+**Support:** support@getsoundcheck.app
+**Website:** https://getsoundcheck.app
 
 **Mailing Address:**
 SoundCheck
