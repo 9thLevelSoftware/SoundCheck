@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soundcheck_flutter/src/core/api/dio_client.dart';
 import 'package:soundcheck_flutter/src/core/error/failures.dart';
+import 'package:soundcheck_flutter/src/features/auth/domain/user.dart';
 import 'package:soundcheck_flutter/src/features/profile/data/account_repository.dart';
 
 void main() {
@@ -97,6 +100,96 @@ void main() {
       },
     );
 
+    test('reads the account settings', () async {
+      final client = _AccountDioClient([
+        _response('/account', {
+          'data': {
+            'isAdmin': true,
+            'linkedProviders': ['google'],
+            'availableProviders': ['google', 'apple'],
+          },
+        }),
+      ]);
+
+      final settings = (await AccountRepository(
+        client,
+      ).getSettings()).getOrElse(() => fail('Expected settings'));
+
+      expect(settings.isAdmin, isTrue);
+      expect(settings.linkedProviders, {'google'});
+      expect(settings.availableProviders, {'google', 'apple'});
+    });
+
+    test('a password change replaces the stored tokens', () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final client = _AccountDioClient([
+        _response('/account/password', {
+          'data': {'token': 'new-access', 'refreshToken': 'new-refresh'},
+        }),
+      ]);
+      await client.authSessionStore.commit(
+        accessToken: 'old-access',
+        refreshToken: 'old-refresh',
+        userJson: jsonEncode(_me),
+        isCurrent: () => true,
+      );
+
+      final result = await AccountRepository(
+        client,
+      ).changePassword(currentPassword: 'a', newPassword: 'b');
+
+      expect(result.isRight(), isTrue);
+      final session = await client.authSessionStore.readSession();
+      expect(session?.accessToken, 'new-access');
+      expect(session?.refreshToken, 'new-refresh');
+    });
+
+    test('a refused password change keeps the stored tokens', () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final client = _AccountDioClient([
+        const ValidationFailure('That password is not correct'),
+      ]);
+      await client.authSessionStore.commit(
+        accessToken: 'old-access',
+        refreshToken: 'old-refresh',
+        userJson: jsonEncode(_me),
+        isCurrent: () => true,
+      );
+
+      final result = await AccountRepository(
+        client,
+      ).changePassword(currentPassword: 'a', newPassword: 'b');
+
+      expect(
+        result.fold((failure) => failure.message, (_) => null),
+        'That password is not correct',
+      );
+      final session = await client.authSessionStore.readSession();
+      expect(session?.accessToken, 'old-access');
+    });
+
+    test('sends email changes and unlinks to their endpoints', () async {
+      final client = _AccountDioClient([
+        for (var i = 0; i < 3; i++) _response('/account', const {}),
+      ]);
+      final repository = AccountRepository(client);
+
+      await repository.requestEmailChange(newEmail: 'n@e.co', password: 'a');
+      await repository.confirmEmailChange('123456');
+      await repository.unlinkProvider('google', 'a');
+
+      expect(client.paths, [
+        '/account/email',
+        '/account/email/confirm',
+        '/account/social/google',
+      ]);
+      expect(client.bodies, [
+        {'newEmail': 'n@e.co', 'password': 'a'},
+        {'code': '123456'},
+        {'password': 'a'},
+      ]);
+    });
+
     test('maps network errors without losing offline semantics', () async {
       final repository = AccountRepository(
         _AccountDioClient([
@@ -146,6 +239,14 @@ Response<dynamic> _response(String path, dynamic data) {
   );
 }
 
+const _me = User(
+  id: 'me',
+  username: 'me',
+  email: 'me@example.com',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+);
+
 class _AccountDioClient extends DioClient {
   _AccountDioClient(List<Object> outcomes)
     : _outcomes = [...outcomes],
@@ -153,6 +254,7 @@ class _AccountDioClient extends DioClient {
 
   final List<Object> _outcomes;
   final paths = <String>[];
+  final bodies = <Object?>[];
 
   Future<Response<dynamic>> _next(String path) async {
     paths.add(path);
@@ -177,6 +279,18 @@ class _AccountDioClient extends DioClient {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) {
+    bodies.add(data);
+    return _next(path);
+  }
+
+  @override
+  Future<Response<dynamic>> delete(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+  }) {
+    bodies.add(data);
     return _next(path);
   }
 }
