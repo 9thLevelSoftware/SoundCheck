@@ -75,6 +75,15 @@ function decodeCursor(encoded: string): CheckinCursor | null {
   }
 }
 
+const VIBE_TAGS_SQL = `(
+            SELECT json_agg(json_build_object(
+              'id', vt.id, 'name', vt.name, 'displayName', vt.display_name, 'icon', vt.icon, 'category', vt.category
+            ) ORDER BY vt.display_name)
+            FROM checkin_vibes cv
+            JOIN vibe_tags vt ON vt.id = cv.vibe_tag_id
+            WHERE cv.checkin_id = c.id
+          ) as vibe_tags`;
+
 // ============================================
 // Service
 // ============================================
@@ -108,6 +117,7 @@ export class CheckinQueryService {
           v.state as venue_state, v.image_url as venue_image,
           b.id as band_id, b.name as band_name, b.genre as band_genre,
           b.image_url as band_image,
+          ${VIBE_TAGS_SQL},
           ev.event_date as ev_event_date, ev.event_name as ev_event_name,
           c.toast_count,
           c.comment_count
@@ -235,6 +245,8 @@ export class CheckinQueryService {
           v.state as venue_state, v.image_url as venue_image,
           b.id as band_id, b.name as band_name, b.genre as band_genre,
           b.image_url as band_image,
+          ev.event_date as ev_event_date, ev.event_name as ev_event_name,
+          ${VIBE_TAGS_SQL},
           c.toast_count,
           c.comment_count
           ${hasUserToastedSQL}
@@ -242,6 +254,7 @@ export class CheckinQueryService {
         LEFT JOIN users u ON c.user_id = u.id
         LEFT JOIN venues v ON c.venue_id = v.id
         LEFT JOIN bands b ON c.band_id = b.id
+        LEFT JOIN events ev ON c.event_id = ev.id
         ${whereClause}
         AND (c.is_hidden IS NOT TRUE)
         ${blockFilterSQL}
@@ -356,6 +369,8 @@ export class CheckinQueryService {
           v.state as venue_state, v.image_url as venue_image,
           b.id as band_id, b.name as band_name, b.genre as band_genre,
           b.image_url as band_image,
+          ev.event_date as ev_event_date, ev.event_name as ev_event_name,
+          ${VIBE_TAGS_SQL},
           c.toast_count,
           c.comment_count,
           EXISTS(
@@ -366,6 +381,7 @@ export class CheckinQueryService {
         LEFT JOIN users u ON c.user_id = u.id
         LEFT JOIN venues v ON c.venue_id = v.id
         LEFT JOIN bands b ON c.band_id = b.id
+        LEFT JOIN events ev ON c.event_id = ev.id
         WHERE (c.is_hidden IS NOT TRUE)
         ${whereClause}
         ${this.blockService.getBlockFilterSQL(userId, 'c.user_id')}
@@ -476,6 +492,8 @@ export class CheckinQueryService {
           v.state as venue_state, v.image_url as venue_image,
           b.id as band_id, b.name as band_name, b.genre as band_genre,
           b.image_url as band_image,
+          ev.event_date as ev_event_date, ev.event_name as ev_event_name,
+          ${VIBE_TAGS_SQL},
           c.toast_count,
           c.comment_count,
           EXISTS(
@@ -486,6 +504,7 @@ export class CheckinQueryService {
         LEFT JOIN users u ON c.user_id = u.id
         LEFT JOIN venues v ON c.venue_id = v.id
         LEFT JOIN bands b ON c.band_id = b.id
+        LEFT JOIN events ev ON c.event_id = ev.id
         ${whereClause}
         AND (c.is_hidden IS NOT TRUE)
         ${this.blockService.getBlockFilterSQL(userId, 'c.user_id')}
@@ -545,12 +564,15 @@ export class CheckinQueryService {
           v.state as venue_state, v.image_url as venue_image,
           b.id as band_id, b.name as band_name, b.genre as band_genre,
           b.image_url as band_image,
+          ev.event_date as ev_event_date, ev.event_name as ev_event_name,
+          ${VIBE_TAGS_SQL},
           c.toast_count,
           c.comment_count
         FROM checkins c
         LEFT JOIN users u ON c.user_id = u.id
         LEFT JOIN venues v ON c.venue_id = v.id
         LEFT JOIN bands b ON c.band_id = b.id
+        LEFT JOIN events ev ON c.event_id = ev.id
         ${whereClause}
         AND (c.is_hidden IS NOT TRUE)
         ${blockFilterSQL}
@@ -577,9 +599,9 @@ export class CheckinQueryService {
   async getVibeTags(): Promise<VibeTag[]> {
     try {
       const query = `
-        SELECT id, name, icon, category
+        SELECT id, name, display_name, icon, category
         FROM vibe_tags
-        ORDER BY category, name
+        ORDER BY category, display_name
       `;
 
       const result = await this.db.query(query, []);
@@ -587,6 +609,7 @@ export class CheckinQueryService {
       return result.rows.map((row: any) => ({
         id: row.id,
         name: row.name,
+        displayName: row.display_name,
         icon: row.icon,
         category: row.category,
       }));

@@ -522,7 +522,7 @@ describe('BandService', () => {
 
       expect(result).toHaveLength(1);
       expect(result[0].genre).toBe('Jazz');
-      expect(mockDb.query).toHaveBeenCalledWith(expect.stringContaining('$1 = ANY(genres)'), [
+      expect(mockDb.query).toHaveBeenCalledWith(expect.stringContaining('LOWER(g) = LOWER($1)'), [
         'Jazz',
         20,
       ]);

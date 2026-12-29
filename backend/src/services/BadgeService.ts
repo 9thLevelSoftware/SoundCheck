@@ -60,7 +60,7 @@ export class BadgeService {
       userId: row.user_id,
       badgeId: row.badge_id,
       earnedAt: row.earned_at,
-      badge: this.mapDbBadgeToBadge(row),
+      badge: this.mapDbBadgeToBadge({ ...row, id: row.badge_id }),
     }));
   }
 
@@ -409,6 +409,8 @@ export class BadgeService {
     Array<{
       badge: Badge;
       progress: number;
+      currentValue: number;
+      requirementValue: number;
       isEarned: boolean;
     }>
   > {
@@ -443,7 +445,13 @@ export class BadgeService {
     }
 
     // Build progress array
-    const progressList: Array<{ badge: Badge; progress: number; isEarned: boolean }> = [];
+    const progressList: Array<{
+      badge: Badge;
+      progress: number;
+      currentValue: number;
+      requirementValue: number;
+      isEarned: boolean;
+    }> = [];
 
     for (const [groupKey, badges] of typeGroups) {
       const evalResult = evalCache.get(groupKey);
@@ -459,7 +467,13 @@ export class BadgeService {
           progress = 100;
         }
 
-        progressList.push({ badge, progress, isEarned });
+        progressList.push({
+          badge,
+          progress,
+          currentValue: evalResult?.current ?? (isEarned ? threshold : 0),
+          requirementValue: threshold,
+          isEarned,
+        });
       }
     }
 
@@ -469,6 +483,8 @@ export class BadgeService {
       progressList.push({
         badge,
         progress: isEarned ? 100 : 0,
+        currentValue: isEarned ? (badge.requirementValue ?? 1) : 0,
+        requirementValue: badge.requirementValue ?? 1,
         isEarned,
       });
     }

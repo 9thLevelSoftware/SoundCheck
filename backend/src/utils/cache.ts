@@ -266,6 +266,19 @@ export async function incrementCacheVersion(scope: string): Promise<number> {
   return nextVersion;
 }
 
+/** Version scope covering everything cached for one viewer. */
+export function viewerCacheScope(userId: string): string {
+  return `viewer:${userId}`;
+}
+
+/**
+ * Drop everything cached for these viewers. Used when a follow or a block
+ * changes whose posts they should see.
+ */
+export async function invalidateViewerCaches(...userIds: string[]): Promise<void> {
+  await Promise.all(userIds.map((id) => incrementCacheVersion(viewerCacheScope(id))));
+}
+
 /**
  * Get value from cache (Redis or memory fallback).
  * Dual-reads leftover unprefixed keys for one TTL generation after the prefix deploy.
@@ -588,11 +601,13 @@ export const CacheKeys = {
   concertCred: (userId: string) => `stats:concert-cred:${userId}`,
   bandAggregate: (bandId: string) => `band:aggregate:${bandId}`,
   venueAggregate: (venueId: string) => `venue:aggregate:${venueId}`,
-  nearbyEvents: (lat: number, lon: number, radius: number) =>
-    `events:nearby:${lat.toFixed(2)}:${lon.toFixed(2)}:${radius}`,
-  trendingEvents: (lat: number, lon: number) =>
-    `events:trending:${lat.toFixed(2)}:${lon.toFixed(2)}`,
-  genreEvents: (genre: string) => `events:genre:${genre.toLowerCase()}`,
+  // Every argument that changes the result set belongs in the key.
+  nearbyEvents: (lat: number, lon: number, radius: number, days: number, limit: number) =>
+    `events:nearby:${lat.toFixed(2)}:${lon.toFixed(2)}:${radius}:${days}:${limit}`,
+  trendingEvents: (lat: number, lon: number, radius: number, days: number, limit: number) =>
+    `events:trending:${lat.toFixed(2)}:${lon.toFixed(2)}:${radius}:${days}:${limit}`,
+  genreEvents: (genre: string, limit: number, offset: number) =>
+    `events:genre:${genre.toLowerCase()}:${limit}:${offset}`,
   recommendations: (userId: string) => `events:recs:${userId}`,
 };
 

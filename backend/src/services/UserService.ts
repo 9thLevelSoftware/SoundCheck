@@ -89,7 +89,8 @@ export class UserService {
   async searchUsers(
     query: string,
     limit: number = 20,
-    offset: number = 0
+    offset: number = 0,
+    viewerId?: string
   ): Promise<{
     users: Array<{
       id: string;
@@ -100,7 +101,7 @@ export class UserService {
     }>;
     hasMore: boolean;
   }> {
-    return this.profileService.searchUsers(query, limit, offset);
+    return this.profileService.searchUsers(query, limit, offset, viewerId);
   }
 
   /**

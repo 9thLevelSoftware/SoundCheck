@@ -21,18 +21,18 @@ void main() {
             _response({
               'data': [
                 {
-                  'event_id': 'event-1',
-                  'event_name': 'Summer Fest',
-                  'venue_name': 'The Bowl',
+                  'eventId': 'event-1',
+                  'eventName': 'Summer Fest',
+                  'venueName': 'The Bowl',
                   'friends': [
                     {
-                      'user_id': 'friend-1',
+                      'userId': 'friend-1',
                       'username': 'Alex',
-                      'profile_image_url': null,
+                      'profileImageUrl': null,
                     },
                   ],
-                  'total_friend_count': 1,
-                  'last_checkin_at': '2026-07-27T20:00:00Z',
+                  'totalFriendCount': 1,
+                  'lastCheckinAt': '2026-07-27T20:00:00Z',
                 },
               ],
             }),
@@ -219,21 +219,21 @@ Map<String, dynamic> _feedPageJson(String prefix) => {
   'items': [
     {
       'id': '$prefix-item',
-      'checkin_id': '$prefix-checkin',
-      'user_id': 'user-1',
+      'checkinId': '$prefix-checkin',
+      'userId': 'user-1',
       'username': 'Jordan',
-      'event_id': 'event-1',
-      'event_name': 'Summer Fest',
-      'venue_name': 'The Bowl',
-      'created_at': '2026-07-27T20:00:00Z',
-      'has_badge_earned': true,
-      'toast_count': 3,
-      'comment_count': 2,
-      'has_user_toasted': true,
+      'eventId': 'event-1',
+      'eventName': 'Summer Fest',
+      'venueName': 'The Bowl',
+      'createdAt': '2026-07-27T20:00:00Z',
+      'hasBadgeEarned': true,
+      'toastCount': 3,
+      'commentCount': 2,
+      'hasUserToasted': true,
     },
   ],
-  'next_cursor': '$prefix-next',
-  'has_more': true,
+  'nextCursor': '$prefix-next',
+  'hasMore': true,
 };
 
 Response<dynamic> _response(dynamic data) => Response<dynamic>(

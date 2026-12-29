@@ -1,5 +1,6 @@
 import Database from '../config/database';
 import { Band, CreateBandRequest, SearchQuery } from '../types';
+import { BadRequestError, NotFoundError } from '../utils/errors';
 
 export class BandService {
   private db = Database.getInstance();
@@ -105,7 +106,9 @@ export class BandService {
 
     // Genre filter (uses genres TEXT[] column)
     if (genre) {
-      conditions.push(`$${paramCount} = ANY(genres)`);
+      conditions.push(
+        `EXISTS (SELECT 1 FROM unnest(genres) g WHERE LOWER(g) = LOWER($${paramCount}))`
+      );
       values.push(genre);
       paramCount++;
     }
@@ -198,7 +201,7 @@ export class BandService {
     }
 
     if (updates.length === 0) {
-      throw new Error('No valid fields to update');
+      throw new BadRequestError('No valid fields to update');
     }
 
     values.push(bandId);
@@ -214,7 +217,7 @@ export class BandService {
     const result = await this.db.query(query, values);
 
     if (result.rows.length === 0) {
-      throw new Error('Band not found or inactive');
+      throw new NotFoundError('Band not found or inactive');
     }
 
     return this.mapDbBandToBand(result.rows[0]);
@@ -274,7 +277,8 @@ export class BandService {
              instagram_url, facebook_url, image_url, hometown, average_rating,
              total_checkins, is_active, claimed_by_user_id, created_at, updated_at
       FROM bands
-      WHERE is_active = true AND $1 = ANY(genres)
+      WHERE is_active = true
+        AND EXISTS (SELECT 1 FROM unnest(genres) g WHERE LOWER(g) = LOWER($1))
       ORDER BY average_rating DESC, total_checkins DESC
       LIMIT $2
     `;

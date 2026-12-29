@@ -103,6 +103,7 @@ export class ShareController {
       venueCity: checkin.venue?.city || '',
       eventDate: checkin.eventDate
         ? new Date(checkin.eventDate).toLocaleDateString('en-US', {
+            timeZone: 'UTC',
             month: 'short',
             day: 'numeric',
             year: 'numeric',
@@ -201,6 +202,7 @@ export class ShareController {
         venueCity: checkin.venue?.city || '',
         eventDate: checkin.eventDate
           ? new Date(checkin.eventDate).toLocaleDateString('en-US', {
+              timeZone: 'UTC',
               month: 'short',
               day: 'numeric',
               year: 'numeric',
@@ -220,13 +222,13 @@ export class ShareController {
     const playStoreUrl = process.env.PLAY_STORE_URL || '#';
 
     const html = landingTemplate
-      .replace(/\{\{TITLE\}\}/g, title)
-      .replace(/\{\{DESCRIPTION\}\}/g, description)
-      .replace(/\{\{IMAGE_URL\}\}/g, escapeHtml(imageUrl))
-      .replace(/\{\{PAGE_URL\}\}/g, escapeHtml(pageUrl))
-      .replace(/\{\{APP_STORE_URL\}\}/g, escapeHtml(appStoreUrl))
-      .replace(/\{\{PLAY_STORE_URL\}\}/g, escapeHtml(playStoreUrl))
-      .replace(/\{\{CARD_TYPE\}\}/g, 'checkin');
+      .replace(/\{\{TITLE\}\}/g, () => title)
+      .replace(/\{\{DESCRIPTION\}\}/g, () => description)
+      .replace(/\{\{IMAGE_URL\}\}/g, () => escapeHtml(imageUrl))
+      .replace(/\{\{PAGE_URL\}\}/g, () => escapeHtml(pageUrl))
+      .replace(/\{\{APP_STORE_URL\}\}/g, () => escapeHtml(appStoreUrl))
+      .replace(/\{\{PLAY_STORE_URL\}\}/g, () => escapeHtml(playStoreUrl))
+      .replace(/\{\{CARD_TYPE\}\}/g, () => 'checkin');
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.status(200).send(html);
@@ -297,13 +299,13 @@ export class ShareController {
     const playStoreUrl = process.env.PLAY_STORE_URL || '#';
 
     const html = landingTemplate
-      .replace(/\{\{TITLE\}\}/g, title)
-      .replace(/\{\{DESCRIPTION\}\}/g, description)
-      .replace(/\{\{IMAGE_URL\}\}/g, escapeHtml(imageUrl))
-      .replace(/\{\{PAGE_URL\}\}/g, escapeHtml(pageUrl))
-      .replace(/\{\{APP_STORE_URL\}\}/g, escapeHtml(appStoreUrl))
-      .replace(/\{\{PLAY_STORE_URL\}\}/g, escapeHtml(playStoreUrl))
-      .replace(/\{\{CARD_TYPE\}\}/g, 'badge');
+      .replace(/\{\{TITLE\}\}/g, () => title)
+      .replace(/\{\{DESCRIPTION\}\}/g, () => description)
+      .replace(/\{\{IMAGE_URL\}\}/g, () => escapeHtml(imageUrl))
+      .replace(/\{\{PAGE_URL\}\}/g, () => escapeHtml(pageUrl))
+      .replace(/\{\{APP_STORE_URL\}\}/g, () => escapeHtml(appStoreUrl))
+      .replace(/\{\{PLAY_STORE_URL\}\}/g, () => escapeHtml(playStoreUrl))
+      .replace(/\{\{CARD_TYPE\}\}/g, () => 'badge');
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.status(200).send(html);

@@ -141,6 +141,7 @@ export class BandMatcher {
           address = COALESCE(EXCLUDED.address, venues.address),
           latitude = COALESCE(EXCLUDED.latitude, venues.latitude),
           longitude = COALESCE(EXCLUDED.longitude, venues.longitude),
+          timezone = COALESCE(EXCLUDED.timezone, venues.timezone),
           updated_at = CURRENT_TIMESTAMP
         RETURNING id, (xmax = 0) AS is_new`,
         [

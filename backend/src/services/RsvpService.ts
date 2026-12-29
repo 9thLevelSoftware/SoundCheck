@@ -1,4 +1,5 @@
 import Database from '../config/database';
+import { NotFoundError } from '../utils/errors';
 
 /**
  * RsvpService: RSVP ("I'm Going") toggle and friends-going queries.
@@ -34,7 +35,7 @@ export class RsvpService {
       [eventId]
     );
     if (eventCheck.rows.length === 0) {
-      throw new Error('Event not found or cancelled');
+      throw new NotFoundError('Event not found or cancelled');
     }
 
     // Insert RSVP with ON CONFLICT DO NOTHING for race-condition safety

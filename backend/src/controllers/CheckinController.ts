@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { routeParams } from '../utils/requestParams';
 import { CheckinService } from '../services/CheckinService';
+import { NotificationService } from '../services/NotificationService';
 import { AuditService } from '../services/AuditService';
 import { ApiResponse } from '../types';
 import { UnauthorizedError, BadRequestError } from '../utils/errors';
@@ -13,6 +14,7 @@ import { MAX_UPLOAD_FILE_SIZE_BYTES } from '../services/R2Service';
 export class CheckinController {
   private checkinService = new CheckinService();
   private auditService = new AuditService();
+  private notificationService = new NotificationService();
 
   /**
    * Create a new check-in
@@ -183,6 +185,7 @@ export class CheckinController {
 
     // Notify check-in owner if different from toaster
     if (result?.ownerId && result.ownerId !== userId) {
+      void this.notificationService.notifyCheckinOwner('toast', result.ownerId, userId, id);
       const userPayload = {
         checkinId: id,
         userId,
@@ -279,6 +282,13 @@ export class CheckinController {
 
     // Notify check-in owner if different from commenter
     if (comment?.ownerId && comment.ownerId !== userId) {
+      void this.notificationService.notifyCheckinOwner(
+        'comment',
+        comment.ownerId,
+        userId,
+        id,
+        commentText
+      );
       const userPayload = {
         checkinId: id,
         userId,

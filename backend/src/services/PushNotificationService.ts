@@ -45,7 +45,10 @@ try {
 }
 
 export class PushNotificationService {
-  private db = Database.getInstance();
+  // Resolved on use so importing the singleton does not open a pool.
+  private get db() {
+    return Database.getInstance();
+  }
 
   /**
    * Check if push notifications are configured and available.

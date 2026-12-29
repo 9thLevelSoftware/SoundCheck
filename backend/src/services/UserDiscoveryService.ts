@@ -1,6 +1,6 @@
 import Database from '../config/database';
 import { BlockService } from './BlockService';
-import { getCache, setCache, CacheTTL } from '../utils/cache';
+import { getCache, setCache, CacheTTL, getCacheVersion, viewerCacheScope } from '../utils/cache';
 import logger from '../utils/logger';
 
 /**
@@ -40,7 +40,8 @@ export class UserDiscoveryService {
    * Get user follow suggestions based on shared bands, venues, and activity.
    */
   async getSuggestions(userId: string, limit: number = 10): Promise<SuggestedUser[]> {
-    const cacheKey = `discover:suggestions:${userId}`;
+    const viewerVersion = await getCacheVersion(viewerCacheScope(userId));
+    const cacheKey = `discover:suggestions:${userId}:v${viewerVersion}:${limit}`;
 
     const cached = await getCache<SuggestedUser[]>(cacheKey);
     if (cached) return cached;

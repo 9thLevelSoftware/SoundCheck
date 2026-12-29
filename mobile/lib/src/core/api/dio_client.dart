@@ -7,7 +7,7 @@ import '../services/log_service.dart';
 import 'api_config.dart';
 import 'auth_session_store.dart';
 
-enum _TokenRefreshStatus { refreshed, stale, failed }
+enum _TokenRefreshStatus { refreshed, stale, failed, unavailable }
 
 class _TokenRefreshResult {
   const _TokenRefreshResult._(
@@ -27,6 +27,14 @@ class _TokenRefreshResult {
 
   const _TokenRefreshResult.stale(String? initiatingRevision)
     : this._(_TokenRefreshStatus.stale, initiatingRevision: initiatingRevision);
+
+  /// The refresh could not be completed (offline, throttled, server error).
+  /// The session may still be good, so it must be kept.
+  const _TokenRefreshResult.unavailable(String initiatingRevision)
+    : this._(
+        _TokenRefreshStatus.unavailable,
+        initiatingRevision: initiatingRevision,
+      );
 
   const _TokenRefreshResult.failed(String initiatingRevision)
     : this._(
@@ -155,6 +163,9 @@ class DioClient {
               } catch (_) {
                 return handler.next(error);
               }
+            }
+            if (refreshResult.status == _TokenRefreshStatus.unavailable) {
+              return handler.next(error);
             }
             if (refreshResult.status == _TokenRefreshStatus.stale) {
               // A logout or a newer login changed the exact active revision
@@ -329,6 +340,7 @@ class DioClient {
     if (initiatingRevision == null) {
       return const _TokenRefreshResult.stale(null);
     }
+    var rejected = false;
     try {
       final session = await _authSessionStore.resolveActiveRefreshSuccessor(
         initiatingRevision,
@@ -366,15 +378,20 @@ class DioClient {
             ? _TokenRefreshResult.stale(initiatingRevision)
             : _TokenRefreshResult.refreshed(initiatingRevision, updated);
       }
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      rejected = status == 400 || status == 401 || status == 403;
+      LogService.d('Token refresh failed: ${status ?? e.type}');
     } catch (e) {
-      LogService.d('Token refresh failed: $e');
+      LogService.d('Token refresh failed: ${e.runtimeType}');
     }
     final stillCurrent = await _authSessionStore.isActiveRevision(
       initiatingRevision,
     );
-    return stillCurrent
+    if (!stillCurrent) return _TokenRefreshResult.stale(initiatingRevision);
+    return rejected
         ? _TokenRefreshResult.failed(initiatingRevision)
-        : _TokenRefreshResult.stale(initiatingRevision);
+        : _TokenRefreshResult.unavailable(initiatingRevision);
   }
 
   /// GET request with error classification

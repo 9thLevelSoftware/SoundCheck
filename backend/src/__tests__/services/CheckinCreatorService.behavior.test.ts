@@ -44,6 +44,7 @@ jest.mock('../../utils/redisRateLimiter', () => ({
   getRedis: jest.fn(() => null),
 }));
 jest.mock('../../utils/cache', () => ({
+  incrementCacheVersion: jest.fn().mockResolvedValue(2),
   cache: {
     del: mockCacheDel,
   },
@@ -324,7 +325,7 @@ describe('CheckinCreatorService critical behavior', () => {
 
       await expect(
         new CheckinCreatorService(jest.fn()).createEventCheckin({ userId, eventId })
-      ).rejects.toThrow('Check-in is not within the event time window');
+      ).rejects.toThrow('Check-in is only open around the time of the show');
       expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK');
     } finally {
       jest.useRealTimers();
@@ -444,7 +445,7 @@ describe('CheckinCreatorService critical behavior', () => {
     expect(mockClientQuery).toHaveBeenNthCalledWith(1, 'BEGIN');
     expect(mockClientQuery).toHaveBeenNthCalledWith(
       3,
-      'DELETE FROM checkins WHERE id = $1 AND user_id = $2 RETURNING venue_id',
+      'DELETE FROM checkins WHERE id = $1 AND user_id = $2 RETURNING venue_id, event_id',
       [checkinId, userId]
     );
     expect(mockClientQuery).toHaveBeenNthCalledWith(4, 'COMMIT');

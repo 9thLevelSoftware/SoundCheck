@@ -3,7 +3,8 @@ import { PublicUser } from '../types';
 import { mapDbUserToPublicUser } from '../utils/dbMappers';
 import { NotificationService } from './NotificationService';
 import { BlockService } from './BlockService';
-import { ForbiddenError } from '../utils/errors';
+import { ForbiddenError, NotFoundError } from '../utils/errors';
+import { invalidateViewerCaches } from '../utils/cache';
 import logger from '../utils/logger';
 
 export interface FollowResult {
@@ -39,7 +40,7 @@ export class FollowService {
     `;
     const targetResult = await this.db.query(targetUserQuery, [followingId]);
     if (targetResult.rows.length === 0) {
-      throw new Error('User not found');
+      throw new NotFoundError('User not found');
     }
 
     if (await this.blockService.isBlocked(followerId, followingId)) {
@@ -55,6 +56,8 @@ export class FollowService {
     `;
 
     const result = await this.db.query(query, [followerId, followingId]);
+
+    await invalidateViewerCaches(followerId);
 
     // Only send notification if this is a new follow (not a duplicate)
     if (result.rows.length > 0) {
@@ -87,6 +90,7 @@ export class FollowService {
     `;
 
     await this.db.query(query, [followerId, followingId]);
+    await invalidateViewerCaches(followerId);
 
     return {
       success: true,

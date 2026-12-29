@@ -1,5 +1,6 @@
 import Database from '../config/database';
 import { UserBlock } from '../types';
+import { invalidateViewerCaches } from '../utils/cache';
 import { mapDbRowToUserBlock } from '../utils/dbMappers';
 import logger from '../utils/logger';
 import { clientStatusError } from '../utils/errors';
@@ -63,6 +64,8 @@ export class BlockService {
         [blockerId, blockedId]
       );
 
+      await invalidateViewerCaches(blockerId, blockedId);
+
       return mapDbRowToUserBlock(result.rows[0]);
     } catch (error: any) {
       // Re-throw custom errors
@@ -90,6 +93,7 @@ export class BlockService {
     if (result.rowCount === 0) {
       throw clientStatusError(404, 'Not blocked');
     }
+    await invalidateViewerCaches(blockerId, blockedId);
   }
 
   /**
@@ -114,13 +118,22 @@ export class BlockService {
    */
   async getBlockedUsers(userId: string): Promise<UserBlock[]> {
     const result = await this.db.query(
-      `SELECT * FROM user_blocks
-       WHERE blocker_id = $1
-       ORDER BY created_at DESC`,
+      `SELECT ub.*, u.username, u.profile_image_url
+       FROM user_blocks ub
+       JOIN users u ON u.id = ub.blocked_id
+       WHERE ub.blocker_id = $1
+       ORDER BY ub.created_at DESC`,
       [userId]
     );
 
-    return result.rows.map(mapDbRowToUserBlock);
+    return result.rows.map((row: any) => ({
+      ...mapDbRowToUserBlock(row),
+      blockedUser: {
+        id: row.blocked_id,
+        username: row.username,
+        profileImageUrl: row.profile_image_url,
+      },
+    }));
   }
 
   /**

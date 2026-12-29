@@ -74,6 +74,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { authenticateToken, requireAdmin } from './middleware/auth';
 import { buildErrorResponseForStatus } from './middleware/validate';
+import { fromPgError } from './utils/errors';
 import { clientErrorMessage, clientErrorStack } from './utils/clientError';
 import { startRuntime } from './startup';
 
@@ -427,14 +428,16 @@ app.use((req, res) => {
 setupSentryForExpress(app);
 
 // Global error handler - catches ALL errors including async
-app.use((error: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  const error = fromPgError(err) as any;
+
   // Determine status code
   const rawStatusCode = error.statusCode || error.status || 500;
   const statusCode = rawStatusCode >= 400 && rawStatusCode <= 599 ? rawStatusCode : 500;
 
   // Log error with context
   logError(`${error.message} | Path: ${req.path} | Method: ${req.method} | Status: ${statusCode}`, {
-    error: error.message,
+    error: err.message,
     stack: error.stack,
     path: req.path,
     method: req.method,
@@ -571,17 +574,20 @@ process.on('SIGINT', () => beginShutdown('SIGINT'));
 
 // Handle uncaught exceptions
 process.on('uncaughtException', (error) => {
-  logError('Uncaught Exception', { error });
+  logError('Uncaught Exception', { error: error.message, stack: error.stack });
   sentryCaptureException(error, { type: 'uncaughtException' });
   process.exit(1);
 });
 
-process.on('unhandledRejection', (reason, promise) => {
+process.on('unhandledRejection', (reason) => {
   // INF-012: Log and report but do NOT exit the process.
   // Unhandled rejections are often transient (e.g., a failed fire-and-forget
   // cache invalidation). Exiting burns through restartPolicyMaxRetries and
   // can take the service down permanently.
-  logError('Unhandled Rejection', { reason, promise });
+  logError('Unhandled Rejection', {
+    error: reason instanceof Error ? reason.message : String(reason),
+    stack: reason instanceof Error ? reason.stack : undefined,
+  });
   if (reason instanceof Error) {
     sentryCaptureException(reason, { type: 'unhandledRejection' });
   }

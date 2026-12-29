@@ -152,3 +152,20 @@ export function isPgErrorCode(error: unknown, code: string): boolean {
     (error as { code: unknown }).code === code
   );
 }
+
+/**
+ * Postgres errors caused by the request's own values, as client errors.
+ * Anything else comes back unchanged and stays a 500.
+ */
+export function fromPgError(error: unknown): unknown {
+  if (error instanceof AppError) return error;
+  const detail = error instanceof Error ? error.message : undefined;
+  if (['22P02', '22007', '22008', '22001', '22003'].some((code) => isPgErrorCode(error, code))) {
+    return new BadRequestError('Invalid value in request', detail);
+  }
+  if (isPgErrorCode(error, '23505')) return new ConflictError('That already exists', detail);
+  if (isPgErrorCode(error, '23503')) {
+    return new NotFoundError('Something this refers to no longer exists', detail);
+  }
+  return error;
+}

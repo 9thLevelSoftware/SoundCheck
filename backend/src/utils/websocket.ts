@@ -293,7 +293,13 @@ class WebSocketServer {
       return;
     }
 
-    const { type, payload } = data;
+    // JSON.parse accepts null and scalars; an async throw here is unhandled.
+    if (typeof data !== 'object' || data === null) {
+      this.send(clientId, 'error', { message: 'Invalid message' });
+      return;
+    }
+    const type = data.type;
+    const payload = data.payload ?? {};
 
     // Authentication gate for room operations
     // Security: Prevent unauthenticated clients from joining/leaving rooms

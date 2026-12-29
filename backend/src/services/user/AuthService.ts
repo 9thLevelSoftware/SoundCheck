@@ -15,7 +15,7 @@ import { PasswordResetService } from '../PasswordResetService';
 import { User, CreateUserRequest, LoginRequest, AuthResponse } from '../../types';
 import { AuthUtils, generateRefreshToken } from '../../utils/auth';
 import { mapDbUserToUser, sanitizeUserForClient } from '../../utils/dbMappers';
-import { clientStatusError, ServiceUnavailableError, UnauthorizedError } from '../../utils/errors';
+import { clientStatusError, ForbiddenError, ServiceUnavailableError, UnauthorizedError } from '../../utils/errors';
 import { logError, logWarn } from '../../utils/logger';
 
 export class AuthService {
@@ -126,7 +126,7 @@ export class AuthService {
     }
 
     if (!user.isActive) {
-      throw new Error('Account is deactivated');
+      throw new ForbiddenError('Account is deactivated');
     }
 
     // Verify password
@@ -222,7 +222,7 @@ export class AuthService {
              location, date_of_birth, is_verified, is_active, is_admin, is_premium,
              created_at, updated_at
       FROM users
-      WHERE username = $1 AND is_active = true
+      WHERE LOWER(username) = LOWER($1) AND is_active = true
     `;
 
     const result = await this.db.query(query, [username]);
@@ -265,7 +265,7 @@ export class AuthService {
    * Check if email is available (not taken)
    */
   async isEmailAvailable(email: string): Promise<boolean> {
-    const query = `SELECT 1 FROM users WHERE email = $1 AND is_active = true`;
+    const query = `SELECT 1 FROM users WHERE email = $1`;
     const result = await this.db.query(query, [email.toLowerCase()]);
     return result.rows.length === 0;
   }
@@ -274,7 +274,7 @@ export class AuthService {
    * Check if username is available (not taken)
    */
   async isUsernameAvailable(username: string): Promise<boolean> {
-    const query = `SELECT 1 FROM users WHERE username = $1 AND is_active = true`;
+    const query = `SELECT 1 FROM users WHERE LOWER(username) = LOWER($1)`;
     const result = await this.db.query(query, [username]);
     return result.rows.length === 0;
   }

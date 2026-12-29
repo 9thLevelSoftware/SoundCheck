@@ -1,5 +1,6 @@
 import Database from '../config/database';
-import { cache, CacheKeys } from '../utils/cache';
+import { cache, CacheKeys, getCacheVersion } from '../utils/cache';
+import { upcomingEventSQL } from '../utils/eventDates';
 import { BandAggregate, VenueAggregate, Event } from '../types';
 import { EventService } from './EventService';
 import { BlockService } from './BlockService';
@@ -80,8 +81,11 @@ export class DiscoveryService {
     radiusKm?: number,
     limit: number = 20
   ): Promise<Event[]> {
+    // Versioned rather than deleted: one user has an entry per location and limit.
+    const version = await getCacheVersion(CacheKeys.recommendations(userId));
+    const place = lat !== undefined && lon !== undefined ? `${lat.toFixed(2)}:${lon.toFixed(2)}` : '-';
     return cache.getOrSet(
-      CacheKeys.recommendations(userId),
+      `${CacheKeys.recommendations(userId)}:v${version}:${place}:${radiusKm ?? '-'}:${limit}`,
       () => this.computeRecommendations(userId, lat, lon, radiusKm, limit),
       RECOMMENDATION_TTL
     );
@@ -110,20 +114,20 @@ export class DiscoveryService {
         params.push(lat, lon, radiusKm);
 
         distanceSelect = `,
-          (6371 * acos(
+          (6371 * acos(LEAST(GREATEST(
             cos(radians($${latParam})) * cos(radians(v.latitude)) *
             cos(radians(v.longitude) - radians($${lonParam})) +
             sin(radians($${latParam})) * sin(radians(v.latitude))
-          )) AS distance_km`;
+          , -1), 1))) AS distance_km`;
 
         distanceFilter = `
           AND v.latitude IS NOT NULL
           AND v.longitude IS NOT NULL
-          AND (6371 * acos(
+          AND (6371 * acos(LEAST(GREATEST(
             cos(radians($${latParam})) * cos(radians(v.latitude)) *
             cos(radians(v.longitude) - radians($${lonParam})) +
             sin(radians($${latParam})) * sin(radians(v.latitude))
-          )) <= $${radiusParam}`;
+          , -1), 1))) <= $${radiusParam}`;
       }
 
       const query = `
@@ -154,7 +158,8 @@ export class DiscoveryService {
           JOIN user_followers uf ON c.user_id = uf.following_id
           WHERE uf.follower_id = $1
             AND c.event_id IN (
-              SELECT id FROM events WHERE event_date >= CURRENT_DATE AND is_cancelled = FALSE
+              SELECT e.id FROM events e JOIN venues v ON e.venue_id = v.id
+              WHERE ${upcomingEventSQL()} AND e.is_cancelled = FALSE
             )
             AND (c.is_hidden IS NOT TRUE)
             AND NOT EXISTS (
@@ -189,7 +194,7 @@ export class DiscoveryService {
         LEFT JOIN user_genres ug ON ug.genre = ANY(b.genres)
         LEFT JOIN friend_checkins fc ON e.id = fc.event_id
         LEFT JOIN recent_trending rt ON e.id = rt.event_id
-        WHERE e.event_date >= CURRENT_DATE
+        WHERE ${upcomingEventSQL()}
           AND e.is_cancelled = FALSE
           AND NOT EXISTS (SELECT 1 FROM checkins WHERE user_id = $1 AND event_id = e.id)
           AND NOT EXISTS (

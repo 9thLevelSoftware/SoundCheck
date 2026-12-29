@@ -7,12 +7,14 @@ part 'user.g.dart';
 sealed class User with _$User {
   const factory User({
     required String id,
-    required String email,
     required String username,
-    required bool isVerified,
-    required bool isActive,
-    required String createdAt,
-    required String updatedAt,
+    // Only the signed-in user's own record carries these. Users embedded in
+    // check-ins, comments and notifications have id, username and photo.
+    String? email,
+    @Default(false) bool isVerified,
+    @Default(true) bool isActive,
+    String? createdAt,
+    String? updatedAt,
     String? firstName,
     String? lastName,
     String? bio,

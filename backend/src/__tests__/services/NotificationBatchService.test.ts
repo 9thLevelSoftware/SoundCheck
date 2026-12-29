@@ -55,7 +55,7 @@ describe('NotificationBatchService', () => {
     expect(queueAdd).toHaveBeenCalledWith(
       'send-batch',
       { userId: 'user-1' },
-      { delay: 120000, jobId: 'notif-batch:user-1' }
+      { delay: 120000, jobId: expect.stringMatching(/^notif-batch-user-1-\d+$/) }
     );
   });
 

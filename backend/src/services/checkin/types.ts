@@ -12,6 +12,7 @@ export interface BandRating {
 export interface VibeTag {
   id: string;
   name: string;
+  displayName: string;
   icon: string;
   category: string;
 }
@@ -78,6 +79,7 @@ export interface Checkin {
   // Event-model fields
   eventId?: string;
   venueRating?: number;
+  bandRating?: number; // average of the per-band ratings
   noteText?: string;
   imageUrls?: string[];
   isVerified?: boolean;
@@ -189,8 +191,10 @@ export function mapDbCheckinToCheckin(row: any): Checkin {
     // Event-model fields
     eventId: row.event_id || undefined,
     venueRating: row.venue_rating ? parseFloat(row.venue_rating) : undefined,
+    bandRating: parseFloat(row.rating) || undefined,
     noteText: row.review_text || undefined,
     imageUrls: row.image_urls || undefined,
+    vibeTags: row.vibe_tags || undefined,
     isVerified: row.is_verified || false,
     event: row.event_id
       ? {

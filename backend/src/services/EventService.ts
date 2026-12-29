@@ -10,6 +10,7 @@ import {
   NotFoundError,
   isPgErrorCode,
 } from '../utils/errors';
+import { currentEventSQL, upcomingEventSQL } from '../utils/eventDates';
 import logger from '../utils/logger';
 import { NotificationService } from './NotificationService';
 
@@ -239,7 +240,7 @@ export class EventService {
 
       let whereClause = 'WHERE e.venue_id = $1 AND e.is_cancelled = FALSE';
       if (upcoming) {
-        whereClause += ' AND e.event_date >= CURRENT_DATE';
+        whereClause += ` AND ${upcomingEventSQL()}`;
       }
 
       const query = `
@@ -279,7 +280,7 @@ export class EventService {
 
       let whereClause = 'WHERE el.band_id = $1 AND e.is_cancelled = FALSE';
       if (upcoming) {
-        whereClause += ' AND e.event_date >= CURRENT_DATE';
+        whereClause += ` AND ${upcomingEventSQL()}`;
       }
 
       const query = `
@@ -321,7 +322,7 @@ export class EventService {
           (SELECT COUNT(*) FROM checkins c WHERE c.event_id = e.id) as checkin_count
         FROM events e
         LEFT JOIN venues v ON e.venue_id = v.id
-        WHERE e.event_date >= CURRENT_DATE AND e.is_cancelled = FALSE
+        WHERE ${upcomingEventSQL()} AND e.is_cancelled = FALSE
         ORDER BY e.event_date ASC, e.created_at DESC
         LIMIT $1
       `;
@@ -370,7 +371,7 @@ export class EventService {
   }
 
   /**
-   * Delete an unattended event, or cancel it when check-ins exist.
+   * Delete an unattended event, or cancel it when anyone has checked in or RSVP'd.
    * Actor is enforced in SQL; RESTRICT on checkins.event_id is the backstop.
    */
   async deleteEvent(eventId: string, actor: DeleteEventActor): Promise<DeleteEventResult> {
@@ -394,16 +395,19 @@ export class EventService {
           throw new ForbiddenError('Only admins or event creators can delete this event');
         }
 
-        const checkinExists = await client.query(
-          `SELECT 1 FROM checkins WHERE event_id = $1 LIMIT 1`,
+        const attendance = await client.query(
+          `SELECT 1 FROM checkins WHERE event_id = $1
+           UNION ALL
+           SELECT 1 FROM event_rsvps WHERE event_id = $1
+           LIMIT 1`,
           [eventId]
         );
 
-        if (checkinExists.rows.length > 0) {
+        if (attendance.rows.length > 0) {
           const cancelled = await this.cancelEventPreservingCheckins(client, eventId);
           await client.query('COMMIT');
           if (cancelled) {
-            await this.notifyEventCheckinUsers(eventId);
+            await this.notifyAffectedUsers(eventId);
           }
           return { deleted: false, cancelled: true };
         }
@@ -418,7 +422,7 @@ export class EventService {
               const cancelled = await this.cancelEventPreservingCheckins(client, eventId);
               await client.query('COMMIT');
               if (cancelled) {
-                await this.notifyEventCheckinUsers(eventId);
+                await this.notifyAffectedUsers(eventId);
               }
               return { deleted: false, cancelled: true };
             } catch (cancelErr) {
@@ -470,20 +474,22 @@ export class EventService {
     return (result.rowCount ?? 0) > 0;
   }
 
-  private async notifyEventCheckinUsers(eventId: string): Promise<void> {
+  private async notifyAffectedUsers(eventId: string): Promise<void> {
     try {
-      const checkinUsers = await this.db.query(
-        `SELECT DISTINCT user_id FROM checkins WHERE event_id = $1`,
+      const affectedUsers = await this.db.query(
+        `SELECT user_id FROM checkins WHERE event_id = $1
+         UNION
+         SELECT user_id FROM event_rsvps WHERE event_id = $1`,
         [eventId]
       );
 
-      for (const row of checkinUsers.rows) {
+      for (const row of affectedUsers.rows) {
         try {
           await this.notificationService.createNotification({
             userId: row.user_id,
             type: 'event_cancelled',
             title: 'Event cancelled',
-            message: 'An event you checked in to has been cancelled.',
+            message: 'A show you are going to has been cancelled.',
             eventId,
           });
         } catch (notificationError) {
@@ -746,7 +752,7 @@ export class EventService {
                  , -1), 1))) AS distance_km
           FROM events e
           JOIN venues v ON e.venue_id = v.id
-          WHERE e.event_date = CURRENT_DATE
+          WHERE ${currentEventSQL()}
             AND e.is_cancelled = FALSE
             AND v.latitude IS NOT NULL
             AND v.longitude IS NOT NULL
@@ -793,7 +799,7 @@ export class EventService {
     days: number = 30,
     limit: number = 20
   ): Promise<(Event & { distanceKm: number })[]> {
-    const cacheKey = CacheKeys.nearbyEvents(lat, lon, radiusKm);
+    const cacheKey = CacheKeys.nearbyEvents(lat, lon, radiusKm, days, limit);
 
     return cache.getOrSet(
       cacheKey,
@@ -812,7 +818,8 @@ export class EventService {
                    , -1), 1))) AS distance_km
             FROM events e
             JOIN venues v ON e.venue_id = v.id
-            WHERE e.event_date BETWEEN CURRENT_DATE AND CURRENT_DATE + make_interval(days => $3)
+            WHERE ${upcomingEventSQL()}
+              AND e.event_date <= CURRENT_DATE + make_interval(days => $3)
               AND e.is_cancelled = FALSE
               AND v.latitude IS NOT NULL
               AND v.longitude IS NOT NULL
@@ -858,7 +865,7 @@ export class EventService {
     days: number = 7,
     limit: number = 20
   ): Promise<(Event & { distanceKm: number })[]> {
-    const cacheKey = CacheKeys.trendingEvents(lat, lon);
+    const cacheKey = CacheKeys.trendingEvents(lat, lon, radiusKm, days, limit);
 
     return cache.getOrSet(
       cacheKey,
@@ -882,7 +889,7 @@ export class EventService {
                    , -1), 1))) AS distance_km
             FROM events e
             JOIN venues v ON e.venue_id = v.id
-            WHERE e.event_date >= CURRENT_DATE
+            WHERE ${upcomingEventSQL()}
               AND e.event_date <= CURRENT_DATE + INTERVAL '30 days'
               AND e.is_cancelled = FALSE
               AND v.latitude IS NOT NULL
@@ -923,36 +930,32 @@ export class EventService {
    * Cached with 300s TTL.
    */
   async getByGenre(genre: string, limit: number = 20, offset: number = 0): Promise<Event[]> {
-    const cacheKey = CacheKeys.genreEvents(genre);
+    const cacheKey = CacheKeys.genreEvents(genre, limit, offset);
 
     return cache.getOrSet(
       cacheKey,
       async () => {
         try {
           const query = `
-          SELECT DISTINCT ON (e.id) e.*,
+          SELECT e.*,
                  v.id as v_id, v.name as venue_name, v.city as venue_city,
                  v.state as venue_state, v.image_url as venue_image,
                  (SELECT COUNT(*) FROM checkins c WHERE c.event_id = e.id) as checkin_count
           FROM events e
           JOIN venues v ON e.venue_id = v.id
-          JOIN event_lineup el ON e.id = el.event_id
-          JOIN bands b ON el.band_id = b.id
-          WHERE $1 = ANY(b.genres)
-            AND e.event_date >= CURRENT_DATE
+          WHERE EXISTS (
+              SELECT 1 FROM event_lineup el
+              JOIN bands b ON el.band_id = b.id
+              WHERE el.event_id = e.id
+                AND EXISTS (SELECT 1 FROM unnest(b.genres) g WHERE LOWER(g) = LOWER($1))
+            )
+            AND ${upcomingEventSQL()}
             AND e.is_cancelled = FALSE
-          ORDER BY e.id, e.event_date ASC
+          ORDER BY e.event_date ASC, e.id
           LIMIT $2 OFFSET $3
         `;
 
           const result = await this.db.query(query, [genre, limit, offset]);
-
-          // Re-sort by event_date since DISTINCT ON requires ORDER BY e.id first
-          result.rows.sort((a: any, b: any) => {
-            const dateA = new Date(a.event_date).getTime();
-            const dateB = new Date(b.event_date).getTime();
-            return dateA - dateB;
-          });
 
           return this.mapDbEventsWithHeadliner(result.rows);
         } catch (error) {
@@ -987,7 +990,7 @@ export class EventService {
           JOIN venues v ON e.venue_id = v.id
           LEFT JOIN event_lineup el ON e.id = el.event_id
           LEFT JOIN bands b ON el.band_id = b.id
-          WHERE e.event_date >= CURRENT_DATE AND e.is_cancelled = FALSE
+          WHERE ${upcomingEventSQL()} AND e.is_cancelled = FALSE
             AND (
               COALESCE(e.event_name, '') ILIKE '%' || $1 || '%'
               OR v.name ILIKE '%' || $1 || '%'

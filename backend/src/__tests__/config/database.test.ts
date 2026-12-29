@@ -123,6 +123,7 @@ describe('Database pool error handling', () => {
     });
 
     jest.mock('pg', () => ({
+      types: { builtins: { DATE: 1082 }, setTypeParser: jest.fn() },
       Pool: jest.fn().mockImplementation(() => ({
         on: mockPoolOn,
         query: jest.fn(),

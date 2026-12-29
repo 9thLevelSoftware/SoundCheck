@@ -24,3 +24,5 @@ targets:
           explicit_to_json: true
           # Use snake_case for JSON keys
           field_rename: none
+          # Omit nulls: the API treats optional fields as absent, not null
+          include_if_null: false

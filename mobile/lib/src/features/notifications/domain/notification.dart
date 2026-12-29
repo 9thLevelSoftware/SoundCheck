@@ -2,7 +2,6 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../auth/domain/user.dart';
 import '../../badges/domain/badge.dart';
 import '../../checkins/domain/checkin.dart';
-import '../../shows/domain/show.dart';
 
 part 'notification.freezed.dart';
 part 'notification.g.dart';
@@ -15,6 +14,8 @@ enum NotificationType {
   friendCheckin,
   showReminder,
   newFollower,
+  eventCancelled,
+  eventRescheduled,
 }
 
 extension NotificationTypeExtension on NotificationType {
@@ -32,6 +33,10 @@ extension NotificationTypeExtension on NotificationType {
         return 'show_reminder';
       case NotificationType.newFollower:
         return 'new_follower';
+      case NotificationType.eventCancelled:
+        return 'event_cancelled';
+      case NotificationType.eventRescheduled:
+        return 'event_rescheduled';
     }
   }
 
@@ -49,6 +54,10 @@ extension NotificationTypeExtension on NotificationType {
         return NotificationType.showReminder;
       case 'new_follower':
         return NotificationType.newFollower;
+      case 'event_cancelled':
+        return NotificationType.eventCancelled;
+      case 'event_rescheduled':
+        return NotificationType.eventRescheduled;
       default:
         return NotificationType.toast;
     }
@@ -74,13 +83,41 @@ sealed class AppNotification with _$AppNotification {
     @Default(false) bool isRead,
     // Populated fields
     User? fromUser,
-    CheckIn? checkin,
+    NotificationCheckIn? checkin,
     Badge? badge,
-    Show? show,
+    NotificationShow? show,
   }) = _AppNotification;
 
   factory AppNotification.fromJson(Map<String, dynamic> json) =>
       _$AppNotificationFromJson(json);
+}
+
+/// The parts of a check-in the notifications API embeds
+@freezed
+sealed class NotificationCheckIn with _$NotificationCheckIn {
+  const factory NotificationCheckIn({
+    required String id,
+    String? noteText,
+    CheckInBand? band,
+    CheckInVenue? venue,
+  }) = _NotificationCheckIn;
+
+  factory NotificationCheckIn.fromJson(Map<String, dynamic> json) =>
+      _$NotificationCheckInFromJson(json);
+}
+
+/// The parts of an event the notifications API embeds
+@freezed
+sealed class NotificationShow with _$NotificationShow {
+  const factory NotificationShow({
+    required String id,
+    String? showDate,
+    CheckInBand? band,
+    CheckInVenue? venue,
+  }) = _NotificationShow;
+
+  factory NotificationShow.fromJson(Map<String, dynamic> json) =>
+      _$NotificationShowFromJson(json);
 }
 
 /// Notification feed with pagination

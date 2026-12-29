@@ -187,13 +187,13 @@ CheckIn _completeCheckIn() {
     event: CheckInEvent(
       id: 'event-1',
       eventDate: '2026-07-27T20:00:00Z',
-      band: CheckInBand(id: 'band-1', name: 'The Headliners', genre: 'Rock'),
-      venue: CheckInVenue(
-        id: 'venue-1',
-        name: 'SoundCheck Hall',
-        city: 'New York',
-        state: 'NY',
-      ),
+    ),
+    band: CheckInBand(id: 'band-1', name: 'The Headliners', genre: 'Rock'),
+    venue: CheckInVenue(
+      id: 'venue-1',
+      name: 'SoundCheck Hall',
+      city: 'New York',
+      state: 'NY',
     ),
     user: _currentUser,
     vibeTags: [

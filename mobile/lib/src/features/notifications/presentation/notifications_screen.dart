@@ -258,6 +258,14 @@ class NotificationsScreen extends ConsumerWidget {
         }
         break;
 
+      case 'event_cancelled':
+      case 'event_rescheduled':
+        final eventId = notification.show?.id ?? notification.showId;
+        if (eventId != null) {
+          context.push('/events/$eventId');
+        }
+        break;
+
       default:
         // For unknown types, log and do nothing
         LogService.w('Unknown notification type: ${notification.type}');

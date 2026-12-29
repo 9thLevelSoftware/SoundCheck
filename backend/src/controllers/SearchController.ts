@@ -61,7 +61,11 @@ export class SearchController {
       }
     }
 
-    const results = await this.searchService.search(q.trim(), { types, limit });
+    const results = await this.searchService.search(q.trim(), {
+      types,
+      limit,
+      viewerId: req.user?.id,
+    });
 
     const response: ApiResponse = {
       success: true,

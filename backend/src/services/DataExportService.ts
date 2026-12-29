@@ -1,4 +1,5 @@
 import Database from '../config/database';
+import { NotFoundError } from '../utils/errors';
 
 export interface ExportedProfile {
   id: string;
@@ -25,6 +26,7 @@ export interface ExportedCheckin {
   rating: number;
   comment: string | null;
   photoUrl: string | null;
+  photoUrls: string[];
   eventDate: string | null;
   checkinLatitude: number | null;
   checkinLongitude: number | null;
@@ -197,7 +199,7 @@ export class DataExportService {
     // Get profile (excluding password_hash)
     const profile = await this.getProfile(userId);
     if (!profile) {
-      throw new Error('User not found');
+      throw new NotFoundError('User not found');
     }
 
     // Collect all data in parallel for efficiency
@@ -293,7 +295,7 @@ export class DataExportService {
       bio: row.bio,
       profileImageUrl: row.profile_image_url,
       location: row.location,
-      dateOfBirth: row.date_of_birth ? row.date_of_birth.toISOString() : null,
+      dateOfBirth: row.date_of_birth ?? null,
       isVerified: row.is_verified,
       isActive: row.is_active,
       createdAt: row.created_at.toISOString(),
@@ -306,7 +308,8 @@ export class DataExportService {
    */
   private async getCheckins(userId: string): Promise<ExportedCheckin[]> {
     const query = `
-      SELECT c.id, c.rating, c.comment, c.photo_url, c.event_date, c.created_at,
+      SELECT c.id, c.rating, COALESCE(c.review_text, c.comment) AS comment, c.photo_url,
+             c.image_urls, c.event_date, c.created_at,
              c.checkin_latitude, c.checkin_longitude,
              v.name as venue_name, v.city as venue_city,
              b.name as band_name, b.genre as band_genre
@@ -329,7 +332,8 @@ export class DataExportService {
       rating: parseFloat(row.rating) || 0,
       comment: row.comment,
       photoUrl: row.photo_url,
-      eventDate: row.event_date ? row.event_date.toISOString() : null,
+      photoUrls: row.image_urls ?? [],
+      eventDate: row.event_date ?? null,
       checkinLatitude: row.checkin_latitude ? parseFloat(row.checkin_latitude) : null,
       checkinLongitude: row.checkin_longitude ? parseFloat(row.checkin_longitude) : null,
       createdAt: row.created_at.toISOString(),

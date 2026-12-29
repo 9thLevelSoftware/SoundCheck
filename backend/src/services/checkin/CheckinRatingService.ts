@@ -11,6 +11,7 @@ import Database from '../../config/database';
 import { cache, CacheKeys } from '../../utils/cache';
 import { Checkin, AddRatingsRequest } from './types';
 import logger from '../../utils/logger';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../utils/errors';
 import { isHalfStarRating } from '../../utils/halfStarRating';
 
 export class CheckinRatingService {
@@ -45,11 +46,11 @@ export class CheckinRatingService {
       );
 
       if (checkinResult.rows.length === 0) {
-        throw new Error('Check-in not found');
+        throw new NotFoundError('Check-in not found');
       }
 
       if (checkinResult.rows[0].user_id !== userId) {
-        throw new Error('Unauthorized to rate this check-in');
+        throw new ForbiddenError('Unauthorized to rate this check-in');
       }
 
       const eventId = checkinResult.rows[0].event_id;
@@ -81,7 +82,7 @@ export class CheckinRatingService {
           const validBandIds = new Set(lineupCheck.rows.map((r: any) => r.band_id));
           for (const bandId of bandIds) {
             if (!validBandIds.has(bandId)) {
-              throw new Error(`Band ${bandId} is not in the event lineup`);
+              throw new BadRequestError(`Band ${bandId} is not in the event lineup`);
             }
           }
         }
@@ -157,10 +158,10 @@ export class CheckinRatingService {
    */
   private validateRating(rating: number): void {
     if (!Number.isFinite(rating) || rating < 0.5 || rating > 5.0) {
-      throw new Error('Rating must be between 0.5 and 5.0');
+      throw new BadRequestError('Rating must be between 0.5 and 5.0');
     }
     if (!isHalfStarRating(rating)) {
-      throw new Error('Rating must be in 0.5 increments');
+      throw new BadRequestError('Rating must be in 0.5 increments');
     }
   }
 }

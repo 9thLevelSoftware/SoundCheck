@@ -103,6 +103,8 @@ describe('FeedController mobile contract', () => {
           userAvatarUrl: null,
           eventId: 'event-1',
           eventName: 'Show',
+          eventDate: null,
+          commentPreview: null,
           venueName: 'Venue',
           photoUrl: null,
           createdAt: '2026-07-26T11:00:00.000Z',

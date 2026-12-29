@@ -1,5 +1,7 @@
 import Database from '../config/database';
 import { Venue, CreateVenueRequest, SearchQuery } from '../types';
+import { upcomingEventSQL } from '../utils/eventDates';
+import { BadRequestError, NotFoundError } from '../utils/errors';
 
 export class VenueService {
   private db = Database.getInstance();
@@ -45,8 +47,8 @@ export class VenueService {
       state || null,
       country || null,
       postalCode || null,
-      latitude || null,
-      longitude || null,
+      latitude ?? null,
+      longitude ?? null,
       websiteUrl || null,
       phone || null,
       email || null,
@@ -222,7 +224,7 @@ export class VenueService {
     }
 
     if (updates.length === 0) {
-      throw new Error('No valid fields to update');
+      throw new BadRequestError('No valid fields to update');
     }
 
     values.push(venueId);
@@ -239,7 +241,7 @@ export class VenueService {
     const result = await this.db.query(query, values);
 
     if (result.rows.length === 0) {
-      throw new Error('Venue not found or inactive');
+      throw new NotFoundError('Venue not found or inactive');
     }
 
     return this.mapDbVenueToVenue(result.rows[0]);
@@ -409,8 +411,9 @@ export class VenueService {
     // Upcoming events count
     const upcomingResult = await this.db.query(
       `SELECT COUNT(*) AS upcoming_events
-       FROM events
-       WHERE venue_id = $1 AND event_date >= CURRENT_DATE AND is_cancelled = false`,
+       FROM events e
+       JOIN venues v ON e.venue_id = v.id
+       WHERE e.venue_id = $1 AND ${upcomingEventSQL()} AND e.is_cancelled = false`,
       [venueId]
     );
 

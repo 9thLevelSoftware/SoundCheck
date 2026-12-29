@@ -1,5 +1,7 @@
 import Database from '../config/database';
+import { NotFoundError } from '../utils/errors';
 import { BlockService } from './BlockService';
+import { pushNotificationService } from './PushNotificationService';
 import logger from '../utils/logger';
 
 export interface Notification {
@@ -39,6 +41,8 @@ export interface Notification {
     name: string;
     iconUrl?: string;
     color?: string;
+    badgeType: string;
+    createdAt: Date;
   };
   show?: {
     id: string;
@@ -110,7 +114,7 @@ export class NotificationService {
           fu.profile_image_url as from_user_profile_image,
           -- Checkin data
           c.id as checkin_id,
-          c.comment as checkin_comment,
+          COALESCE(c.review_text, c.comment) as checkin_comment,
           -- Checkin band
           cb.id as checkin_band_id,
           cb.name as checkin_band_name,
@@ -123,6 +127,8 @@ export class NotificationService {
           b.name as badge_name,
           b.icon_url as badge_icon_url,
           b.color as badge_color,
+          b.badge_type as badge_type,
+          b.created_at as badge_created_at,
           -- Event data (primary path for show-related notifications)
           ev.id as event_id,
           ev.event_date as event_date,
@@ -216,7 +222,9 @@ export class NotificationService {
       ]);
 
       // Get full notification with related data
-      return this.getNotificationById(result.rows[0].id);
+      const notification = await this.getNotificationById(result.rows[0].id);
+      void this.sendPush(notification);
+      return notification;
     } catch (error) {
       logger.error('Create notification error', {
         error: error instanceof Error ? error.message : String(error),
@@ -237,7 +245,7 @@ export class NotificationService {
       );
 
       if (result.rowCount === 0) {
-        throw new Error('Notification not found or access denied');
+        throw new NotFoundError('Notification not found or access denied');
       }
     } catch (error) {
       logger.error('Mark as read error', {
@@ -299,7 +307,7 @@ export class NotificationService {
       );
 
       if (result.rowCount === 0) {
-        throw new Error('Notification not found or access denied');
+        throw new NotFoundError('Notification not found or access denied');
       }
     } catch (error) {
       logger.error('Delete notification error', {
@@ -313,6 +321,66 @@ export class NotificationService {
   /**
    * Get notification by ID with related data
    */
+  private async sendPush(notification: Notification): Promise<void> {
+    const actor = notification.fromUser?.username;
+    const body = notification.message
+      ? [actor, notification.message].filter(Boolean).join(' ')
+      : (notification.title ?? '');
+    const deepLink = notification.checkinId
+      ? `/checkins/${notification.checkinId}`
+      : notification.type === 'new_follower'
+        ? `/users/${notification.fromUserId}`
+        : notification.type === 'badge_earned'
+          ? '/badges'
+          : notification.eventId
+            ? `/events/${notification.eventId}`
+            : '/notifications';
+    // sendToUser logs and swallows its own failures.
+    await pushNotificationService.sendToUser(notification.userId, {
+      title: notification.title || 'SoundCheck',
+      body,
+      data: { type: notification.type, deepLink },
+    });
+  }
+
+  /** Tell a check-in's owner about a toast or comment. Never throws. */
+  async notifyCheckinOwner(
+    type: 'toast' | 'comment',
+    ownerId: string,
+    fromUserId: string,
+    checkinId: string,
+    preview?: string
+  ): Promise<void> {
+    if (ownerId === fromUserId) return;
+    try {
+      if (type === 'toast') {
+        // Toasting, untoasting and toasting again is one notification.
+        const existing = await this.db.query(
+          `SELECT 1 FROM notifications
+           WHERE user_id = $1 AND type = 'toast' AND from_user_id = $2 AND checkin_id = $3
+           LIMIT 1`,
+          [ownerId, fromUserId, checkinId]
+        );
+        if (existing.rows.length > 0) return;
+      }
+      await this.createNotification({
+        userId: ownerId,
+        type,
+        fromUserId,
+        checkinId,
+        title: type === 'toast' ? 'New toast' : 'New comment',
+        message:
+          type === 'toast' ? 'toasted your check-in' : `commented: ${(preview ?? '').slice(0, 140)}`,
+      });
+    } catch (error) {
+      logger.warn('Check-in activity notification failed', {
+        type,
+        checkinId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   private async getNotificationById(notificationId: string): Promise<Notification> {
     const query = `
       SELECT
@@ -321,7 +389,7 @@ export class NotificationService {
         fu.username as from_user_username,
         fu.profile_image_url as from_user_profile_image,
         c.id as checkin_id,
-        c.comment as checkin_comment,
+        COALESCE(c.review_text, c.comment) as checkin_comment,
         cb.id as checkin_band_id,
         cb.name as checkin_band_name,
         cb.image_url as checkin_band_image,
@@ -331,6 +399,8 @@ export class NotificationService {
         b.name as badge_name,
         b.icon_url as badge_icon_url,
         b.color as badge_color,
+        b.badge_type as badge_type,
+        b.created_at as badge_created_at,
         ev.id as event_id,
         ev.event_date as event_date,
         ev.event_name as event_name,
@@ -354,7 +424,7 @@ export class NotificationService {
     const result = await this.db.query(query, [notificationId]);
 
     if (result.rows.length === 0) {
-      throw new Error('Notification not found');
+      throw new NotFoundError('Notification not found');
     }
 
     return this.mapDbRowToNotification(result.rows[0]);
@@ -393,7 +463,7 @@ export class NotificationService {
     if (row.checkin_id) {
       notification.checkin = {
         id: row.checkin_id,
-        noteText: row.checkin_comment,
+        noteText: row.checkin_comment ?? undefined,
       };
 
       if (row.checkin_band_id) {
@@ -419,6 +489,8 @@ export class NotificationService {
         name: row.badge_name,
         iconUrl: row.badge_icon_url,
         color: row.badge_color,
+        badgeType: row.badge_type,
+        createdAt: row.badge_created_at,
       };
     }
 

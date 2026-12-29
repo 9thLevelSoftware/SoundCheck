@@ -61,7 +61,10 @@ export class NotificationBatchService {
         { userId },
         {
           delay: BATCH_DELAY_MS,
-          jobId: `notif-batch:${userId}`,
+          // The Redis marker above already limits this to one job per window. The
+          // id must be unique (BullMQ drops an add whose id matches a retained
+          // completed job) and must not contain ':', which BullMQ rejects.
+          jobId: `notif-batch-${userId}-${Date.now()}`,
         }
       );
       return true;

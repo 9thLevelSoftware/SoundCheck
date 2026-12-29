@@ -16,8 +16,9 @@ const router = Router();
 const auditService = new AuditService();
 
 // Rate limiting for token endpoints (security critical)
-// 10 requests per 15 minutes to prevent brute force attacks
-const tokenRateLimit = rateLimit(15 * 60 * 1000, 10);
+// Per IP. Refresh tokens are long random strings, so guessing is not the risk;
+// a low cap would sign out everyone behind a shared address.
+const tokenRateLimit = rateLimit(15 * 60 * 1000, 300);
 
 /**
  * POST /api/tokens/refresh

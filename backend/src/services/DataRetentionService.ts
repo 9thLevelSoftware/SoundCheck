@@ -1,6 +1,8 @@
 import Database from '../config/database';
 import crypto from 'crypto';
+import { BadRequestError, NotFoundError } from '../utils/errors';
 import logger from '../utils/logger';
+import { r2Service } from './R2Service';
 
 /**
  * Deletion request status types
@@ -71,7 +73,7 @@ export class DataRetentionService {
     ]);
 
     if (userCheck.rows.length === 0) {
-      throw new Error('User not found');
+      throw new NotFoundError('User not found');
     }
 
     // Check for existing pending deletion request
@@ -82,7 +84,7 @@ export class DataRetentionService {
     );
 
     if (existingRequest.rows.length > 0) {
-      throw new Error('A pending deletion request already exists for this account');
+      throw new BadRequestError('A pending deletion request already exists for this account');
     }
 
     // Calculate scheduled deletion date (30 days from now)
@@ -129,7 +131,7 @@ export class DataRetentionService {
     const userCheck = await this.db.query('SELECT id, email FROM users WHERE id = $1', [userId]);
 
     if (userCheck.rows.length === 0) {
-      throw new Error('User not found');
+      throw new NotFoundError('User not found');
     }
 
     // Generate anonymized values
@@ -146,6 +148,7 @@ export class DataRetentionService {
     let deletedWishlists: number;
     let revokedTokens: number;
     let anonymizedCheckinPhotos: number;
+    let photoUrls: string[] = [];
 
     try {
       await client.query('BEGIN');
@@ -224,8 +227,17 @@ export class DataRetentionService {
       revokedTokens = tokenResult.rowCount || 0;
 
       // 5. Anonymize check-in photos
+      const photoRows = await client.query(
+        `SELECT photo_url AS url FROM checkins WHERE user_id = $1 AND photo_url IS NOT NULL
+         UNION
+         SELECT unnest(image_urls) FROM checkins WHERE user_id = $1
+         UNION
+         SELECT profile_image_url FROM users WHERE id = $1 AND profile_image_url IS NOT NULL`,
+        [userId]
+      );
+      photoUrls = (photoRows?.rows ?? []).map((row: { url: string }) => row.url);
       const checkinPhotoResult = await client.query(
-        'UPDATE checkins SET photo_url = NULL, comment = NULL, review_text = NULL WHERE user_id = $1',
+        'UPDATE checkins SET photo_url = NULL, image_urls = NULL, comment = NULL, review_text = NULL, checkin_latitude = NULL, checkin_longitude = NULL WHERE user_id = $1',
         [userId]
       );
       anonymizedCheckinPhotos = checkinPhotoResult.rowCount || 0;
@@ -259,6 +271,9 @@ export class DataRetentionService {
       );
 
       await client.query('COMMIT');
+
+      // Only after the commit, so a rollback cannot leave rows without photos
+      for (const url of photoUrls) await r2Service.deleteByUrl(url);
 
       return {
         success: true,
@@ -295,7 +310,7 @@ export class DataRetentionService {
     );
 
     if (existingRequest.rows.length === 0) {
-      throw new Error('No pending deletion request found');
+      throw new BadRequestError('No pending deletion request found');
     }
 
     // Cancel the deletion request

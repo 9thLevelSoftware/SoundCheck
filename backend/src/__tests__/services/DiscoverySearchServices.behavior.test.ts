@@ -18,6 +18,7 @@ jest.mock('../../config/database', () => ({
   },
 }));
 jest.mock('../../utils/cache', () => ({
+  getCacheVersion: jest.fn().mockResolvedValue(1),
   cache: {
     getOrSet: jest.fn(),
   },

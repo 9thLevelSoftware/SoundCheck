@@ -405,13 +405,9 @@ CheckIn _checkIn(String id, {CheckInBand? band}) {
     userId: 'user-1',
     createdAt: '2026-07-27T20:00:00Z',
     updatedAt: '2026-07-27T20:00:00Z',
-    event: band == null
-        ? null
-        : CheckInEvent(
-            id: 'event-$id',
-            band: band,
-            venue: const CheckInVenue(id: 'venue-1', name: 'The Venue'),
-          ),
+    event: band == null ? null : CheckInEvent(id: 'event-$id'),
+    band: band,
+    venue: const CheckInVenue(id: 'venue-1', name: 'The Venue'),
   );
 }
 

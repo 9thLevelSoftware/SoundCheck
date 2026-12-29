@@ -285,6 +285,9 @@ export class EventSyncOrchestrator {
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'ticketmaster', $8, true, $9)
       ON CONFLICT (source, external_id) WHERE external_id IS NOT NULL
       DO UPDATE SET
+        venue_id = EXCLUDED.venue_id,
+        event_date = EXCLUDED.event_date,
+        start_time = COALESCE(EXCLUDED.start_time, events.start_time),
         event_name = EXCLUDED.event_name,
         ticket_url = EXCLUDED.ticket_url,
         ticket_price_min = EXCLUDED.ticket_price_min,
@@ -364,15 +367,17 @@ export class EventSyncOrchestrator {
 
     try {
       // Find users who checked in to this event
-      const checkinUsers = await this.db.query(
-        `SELECT DISTINCT user_id FROM checkins WHERE event_id = $1`,
+      const affectedUsers = await this.db.query(
+        `SELECT user_id FROM checkins WHERE event_id = $1
+         UNION
+         SELECT user_id FROM event_rsvps WHERE event_id = $1`,
         [eventId]
       );
 
-      if (checkinUsers.rows.length === 0) return;
+      if (affectedUsers.rows.length === 0) return;
 
       logger.info(
-        `[EventSyncOrchestrator] Notifying ${checkinUsers.rows.length} users of status change`,
+        `[EventSyncOrchestrator] Notifying ${affectedUsers.rows.length} users of status change`,
         {
           eventId,
           newStatus,
@@ -380,13 +385,13 @@ export class EventSyncOrchestrator {
       );
 
       // Create notification for each affected user
-      for (const row of checkinUsers.rows) {
+      for (const row of affectedUsers.rows) {
         try {
           await this.notificationService.createNotification({
             userId: row.user_id,
             type: `event_${newStatus}` as 'event_cancelled' | 'event_rescheduled',
             title: `Event ${newStatus}`,
-            message: `An event you checked in to has been ${newStatus}.`,
+            message: `A show you are going to has been ${newStatus}.`,
             eventId,
           });
         } catch (notifErr) {

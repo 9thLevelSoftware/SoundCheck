@@ -2,6 +2,7 @@ import Database from '../config/database';
 import { TrendingEvent } from '../types';
 import { BlockService } from './BlockService';
 import { cache } from '../utils/cache';
+import { upcomingEventSQL } from '../utils/eventDates';
 
 interface TrendingOptions {
   radiusKm?: number;
@@ -24,7 +25,7 @@ export class TrendingService {
    *
    * Scoring:
    *   positive = (rsvp_count * 3 + checkin_velocity * 2 + friend_signals * 5)
-   *   total = (rsvp_count + checkin_velocity + friend_signals + 1)
+   *   total = positive + 1
    *   wilson_result = wilson_lower_bound(positive, total)
    *   trending_score = wilson_result * (1.0 / (1.0 + distance_km / 50.0))
    */
@@ -38,8 +39,8 @@ export class TrendingService {
     const days = options?.days ?? 30;
     const limit = options?.limit ?? 20;
 
-    // Cache key: round lat/lon to 2 decimals for spatial bucketing
-    const cacheKey = `trending:${lat.toFixed(2)}:${lon.toFixed(2)}:${radiusKm}:${days}:${limit}`;
+    // Per user: friend signals and block filtering differ. Lat/lon rounded for spatial bucketing.
+    const cacheKey = `trending:${userId}:${lat.toFixed(2)}:${lon.toFixed(2)}:${radiusKm}:${days}:${limit}`;
     return cache.getOrSet(
       cacheKey,
       async () => this.fetchTrending(userId, lat, lon, radiusKm, days, limit),
@@ -68,18 +69,18 @@ export class TrendingService {
           COALESCE(rsvp_stats.rsvp_count, 0)::int AS rsvp_count,
           COALESCE(velocity_stats.checkin_velocity, 0)::int AS checkin_velocity,
           COALESCE(friend_stats.friend_signals, 0)::int AS friend_signals,
-          (6371 * acos(
+          (6371 * acos(LEAST(GREATEST(
             cos(radians($2)) * cos(radians(v.latitude)) *
             cos(radians(v.longitude) - radians($3)) +
             sin(radians($2)) * sin(radians(v.latitude))
-          )) AS distance_km,
+          , -1), 1))) AS distance_km,
           wilson_lower_bound(
             (COALESCE(rsvp_stats.rsvp_count, 0) * 3
              + COALESCE(velocity_stats.checkin_velocity, 0) * 2
              + COALESCE(friend_stats.friend_signals, 0) * 5)::BIGINT,
-            (COALESCE(rsvp_stats.rsvp_count, 0)
-             + COALESCE(velocity_stats.checkin_velocity, 0)
-             + COALESCE(friend_stats.friend_signals, 0) + 1)::BIGINT
+            (COALESCE(rsvp_stats.rsvp_count, 0) * 3
+             + COALESCE(velocity_stats.checkin_velocity, 0) * 2
+             + COALESCE(friend_stats.friend_signals, 0) * 5 + 1)::BIGINT
           ) AS wilson_result,
           (
             SELECT COALESCE(array_agg(b.name ORDER BY el.set_order), ARRAY[]::text[])
@@ -110,7 +111,7 @@ export class TrendingService {
             AND uf.follower_id = $1
             ${this.blockService.getBlockFilterSQL(userId, 'er.user_id')}
         ) friend_stats ON TRUE
-        WHERE e.event_date >= CURRENT_DATE
+        WHERE ${upcomingEventSQL()}
           AND e.event_date <= CURRENT_DATE + make_interval(days => $4)
           AND e.is_cancelled = FALSE
           AND v.latitude IS NOT NULL

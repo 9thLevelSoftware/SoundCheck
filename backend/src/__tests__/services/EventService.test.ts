@@ -594,7 +594,7 @@ describe('EventService', () => {
         userId: 'user-b',
         type: 'event_cancelled',
         title: 'Event cancelled',
-        message: 'An event you checked in to has been cancelled.',
+        message: 'A show you are going to has been cancelled.',
         eventId: 'event-123',
       });
     });
@@ -816,7 +816,7 @@ describe('EventService', () => {
       expect(result).toHaveLength(1);
       expect(result[0].distanceKm).toBe(2.5);
       expect(mockDb.query).toHaveBeenCalledWith(
-        expect.stringContaining('event_date = CURRENT_DATE'),
+        expect.stringContaining('venue_local_now(v.timezone, v.longitude)'),
         [40.7128, -74.006, 10, 20]
       );
     });
@@ -847,7 +847,7 @@ describe('EventService', () => {
       await eventService.getNearbyUpcoming(40.7128, -74.006, 25, 14);
 
       expect(mockDb.query).toHaveBeenCalledWith(
-        expect.stringContaining('BETWEEN CURRENT_DATE AND CURRENT_DATE + make_interval'),
+        expect.stringContaining('CURRENT_DATE + make_interval'),
         expect.arrayContaining([40.7128, -74.006, 14])
       );
     });
@@ -875,7 +875,7 @@ describe('EventService', () => {
 
       expect(cache.getOrSet).toHaveBeenCalled();
       expect(mockDb.query).toHaveBeenCalledWith(
-        expect.stringContaining('$1 = ANY(b.genres)'),
+        expect.stringContaining('LOWER(g) = LOWER($1)'),
         expect.any(Array)
       );
     });

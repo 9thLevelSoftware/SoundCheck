@@ -334,11 +334,9 @@ CheckIn _checkIn(String id) => CheckIn(
   userId: 'user-1',
   createdAt: '2026-07-27T20:00:00Z',
   updatedAt: '2026-07-27T20:00:00Z',
-  event: const CheckInEvent(
-    id: 'event-1',
-    band: CheckInBand(id: 'band-1', name: 'The Headliners'),
-    venue: CheckInVenue(id: 'venue-1', name: 'SoundCheck Hall'),
-  ),
+  event: const CheckInEvent(id: 'event-1'),
+  band: const CheckInBand(id: 'band-1', name: 'The Headliners'),
+  venue: const CheckInVenue(id: 'venue-1', name: 'SoundCheck Hall'),
 );
 
 class _ManualRequest {
