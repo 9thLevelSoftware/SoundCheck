@@ -77,6 +77,7 @@ import { buildErrorResponseForStatus } from './middleware/validate';
 import { fromPgError } from './utils/errors';
 import { clientErrorMessage, clientErrorStack } from './utils/clientError';
 import { startRuntime } from './startup';
+import { pushNotificationService } from './services/PushNotificationService';
 
 // Read package version for health endpoint
 const packageJson = JSON.parse(readFileSync(join(__dirname, '../package.json'), 'utf-8'));
@@ -238,7 +239,7 @@ app.get('/health', async (req, res) => {
 
     // Check push notification service
     const pushNotificationHealth = {
-      enabled: process.env.FIREBASE_SERVICE_ACCOUNT_JSON ? true : false,
+      enabled: pushNotificationService.isAvailable,
       firebaseConfigured: !!process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
     };
 
