@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../discover/presentation/providers/discover_providers.dart';
 import '../band_filters_notifier.dart';
 import '../band_filters_state.dart';
 
@@ -11,7 +12,7 @@ class BandFiltersSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filters = ref.watch(bandFiltersProvider);
     final notifier = ref.read(bandFiltersProvider.notifier);
-    final genresAsync = ref.watch(availableGenresProvider);
+    final genresAsync = ref.watch(genreListProvider);
 
     return DraggableScrollableSheet(
       initialChildSize: 0.9,
@@ -85,8 +86,18 @@ class BandFiltersSheet extends ConsumerWidget {
                       ),
                       loading: () =>
                           const Center(child: CircularProgressIndicator()),
-                      error: (error, stack) =>
-                          const Text('Failed to load genres'),
+                      error: (error, stack) => Row(
+                        children: [
+                          const Expanded(child: Text("Couldn't load genres")),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 44),
+                            ),
+                            onPressed: () => ref.invalidate(genreListProvider),
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: AppTheme.spacing24),
 

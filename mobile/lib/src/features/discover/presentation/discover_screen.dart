@@ -893,6 +893,30 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
           _buildGenreBrowseSection(genreListAsync),
           const SizedBox(height: 24),
 
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bands'),
+                    icon: const Icon(Icons.music_note),
+                    label: const Text('All bands'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/venues'),
+                    icon: const Icon(Icons.location_city),
+                    label: const Text('All venues'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
           // Trending Near You
           _buildTrendingNearYouSection(
             trendingEventsAsync,

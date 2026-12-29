@@ -2,6 +2,7 @@ import Database from '../config/database';
 import { Venue, CreateVenueRequest, SearchQuery } from '../types';
 import { upcomingEventSQL } from '../utils/eventDates';
 import { BadRequestError, NotFoundError } from '../utils/errors';
+import { filterValues, listOrder } from '../utils/listSort';
 
 export class VenueService {
   private db = Database.getInstance();
@@ -97,10 +98,12 @@ export class VenueService {
       city,
       venueType,
       rating,
+      minCapacity,
+      maxCapacity,
       page = 1,
       limit = 20,
-      sort = 'name',
-      order = 'asc',
+      sort,
+      order,
     } = searchQuery;
 
     const offset = (page - 1) * limit;
@@ -125,9 +128,10 @@ export class VenueService {
     }
 
     // Venue type filter
-    if (venueType) {
-      conditions.push(`venue_type = $${paramCount}`);
-      values.push(venueType);
+    const venueTypes = filterValues(venueType);
+    if (venueTypes.length > 0) {
+      conditions.push(`venue_type::text = ANY($${paramCount}::text[])`);
+      values.push(venueTypes);
       paramCount++;
     }
 
@@ -138,17 +142,28 @@ export class VenueService {
       paramCount++;
     }
 
-    // Validate sort column
-    const allowedSortColumns = [
-      'name',
-      'city',
-      'average_rating',
-      'total_checkins',
-      'capacity',
-      'created_at',
-    ];
-    const sortColumn = allowedSortColumns.includes(sort) ? sort : 'name';
-    const sortOrder = order === 'desc' ? 'DESC' : 'ASC';
+    // Capacity filter: a venue of unknown size matches neither bound
+    if (minCapacity !== undefined) {
+      conditions.push(`capacity >= $${paramCount}`);
+      values.push(minCapacity);
+      paramCount++;
+    }
+    if (maxCapacity !== undefined) {
+      conditions.push(`capacity <= $${paramCount}`);
+      values.push(maxCapacity);
+      paramCount++;
+    }
+
+    const orderBy = listOrder(sort, order, {
+      name: 'name',
+      city: 'city',
+      average_rating: 'average_rating',
+      rating: 'average_rating',
+      total_checkins: 'total_checkins',
+      capacity: 'capacity',
+      created_at: 'created_at',
+      createdAt: 'created_at',
+    });
 
     // Count query
     const countQuery = `
@@ -165,7 +180,7 @@ export class VenueService {
              created_at, updated_at
       FROM venues
       WHERE ${conditions.join(' AND ')}
-      ORDER BY ${sortColumn} ${sortOrder}
+      ORDER BY ${orderBy}
       LIMIT $${paramCount} OFFSET $${paramCount + 1}
     `;
 

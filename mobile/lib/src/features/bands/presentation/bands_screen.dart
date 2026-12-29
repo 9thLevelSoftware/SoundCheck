@@ -8,90 +8,48 @@ import '../../../shared/widgets/brand_widgets.dart';
 import '../../../shared/widgets/band_card.dart';
 import '../../../shared/widgets/band_card_skeleton.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
-import '../../../shared/widgets/error_state_widget.dart';
+import '../../../shared/paging/paged_list_notifier.dart';
+import '../../../shared/paging/paged_list_view.dart';
 import 'band_filters_notifier.dart';
 import 'band_filters_state.dart';
 import 'widgets/band_filters_sheet.dart';
 
-final filteredBandsProvider = FutureProvider.autoDispose<List<Band>>((
-  ref,
-) async {
-  final repository = ref.watch(bandRepositoryProvider);
-  final filters = ref.watch(bandFiltersProvider);
+final bandListProvider =
+    NotifierProvider.autoDispose<BandListNotifier, PagedItems<Band>>(
+      BandListNotifier.new,
+    );
 
-  // Get bands from repository
-  final result = await repository.getBands();
+/// The bands that match the chosen filters, in the chosen order.
+class BandListNotifier extends PagedListNotifier<Band> {
+  late BandFiltersState _filters;
 
-  // Apply client-side filtering and sorting
-  final bands = result.getOrElse(() => []);
-
-  final filtered = bands.where((band) {
-    // Genre filter
-    if (filters.genres.isNotEmpty) {
-      if (band.genre == null || !filters.genres.contains(band.genre)) {
-        return false;
-      }
-    }
-
-    // Hometown filter
-    if (filters.hometowns.isNotEmpty && band.hometown != null) {
-      if (!filters.hometowns.contains(band.hometown)) {
-        return false;
-      }
-    }
-
-    // Rating filter
-    if (filters.minRating != null) {
-      if (band.averageRating < filters.minRating!) {
-        return false;
-      }
-    }
-
-    return true;
-  }).toList();
-
-  // Apply sorting
-  switch (filters.sortBy) {
-    case BandSortBy.nameAsc:
-      filtered.sort((a, b) => a.name.compareTo(b.name));
-      break;
-    case BandSortBy.nameDesc:
-      filtered.sort((a, b) => b.name.compareTo(a.name));
-      break;
-    case BandSortBy.ratingDesc:
-      filtered.sort((a, b) => b.averageRating.compareTo(a.averageRating));
-      break;
-    case BandSortBy.ratingAsc:
-      filtered.sort((a, b) => a.averageRating.compareTo(b.averageRating));
-      break;
-    case BandSortBy.checkinCountDesc:
-      filtered.sort((a, b) => b.totalCheckins.compareTo(a.totalCheckins));
-      break;
-    case BandSortBy.formedYearDesc:
-      filtered.sort((a, b) {
-        final aYear = a.formedYear ?? 0;
-        final bYear = b.formedYear ?? 0;
-        return bYear.compareTo(aYear);
-      });
-      break;
-    case BandSortBy.formedYearAsc:
-      filtered.sort((a, b) {
-        final aYear = a.formedYear ?? 9999;
-        final bYear = b.formedYear ?? 9999;
-        return aYear.compareTo(bYear);
-      });
-      break;
+  @override
+  PagedItems<Band> build() {
+    _filters = ref.watch(bandFiltersProvider);
+    return startOver();
   }
 
-  return filtered;
-});
+  @override
+  Future<List<Band>> fetchPage(int page) async {
+    final result = await ref
+        .read(bandRepositoryProvider)
+        .getBands(
+          genre: _filters.genres.isEmpty ? null : _filters.genres.join(','),
+          minRating: _filters.minRating,
+          sortBy: _filters.sortBy.apiValue,
+          page: page,
+          limit: PagedListNotifier.pageSize,
+        );
+    return result.fold((failure) => throw failure, (bands) => bands);
+  }
+}
 
 class BandsScreen extends ConsumerWidget {
   const BandsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bandsAsync = ref.watch(filteredBandsProvider);
+    final bandPage = ref.watch(bandListProvider);
     final filters = ref.watch(bandFiltersProvider);
 
     return Scaffold(
@@ -188,70 +146,35 @@ class BandsScreen extends ConsumerWidget {
                             },
                           ),
                         ),
-                      if (filters.hometowns.isNotEmpty)
-                        ...filters.hometowns.map(
-                          (hometown) => Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: Chip(
-                              label: Text(hometown),
-                              deleteIcon: const Icon(Icons.close, size: 16),
-                              onDeleted: () {
-                                ref
-                                    .read(bandFiltersProvider.notifier)
-                                    .toggleHometown(hometown);
-                              },
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ),
               ),
             Expanded(
-              child: bandsAsync.when(
-                data: (bands) => RefreshIndicator(
-                  onRefresh: () async {
-                    ref.invalidate(filteredBandsProvider);
-                  },
-                  child: bands.isEmpty
-                      ? filters.hasActiveFilters
-                            ? EmptyStateWidget(
-                                type: EmptyStateType.noSearchResults,
-                                customTitle: 'No Bands Found',
-                                customMessage:
-                                    'No bands match your current filters. Try adjusting your filter criteria.',
-                                actionLabel: 'Clear Filters',
-                                onAction: () => ref
-                                    .read(bandFiltersProvider.notifier)
-                                    .clearAll(),
-                              )
-                            : EmptyStateWidget(
-                                type: EmptyStateType.noBands,
-                                onAction: () =>
-                                    ref.invalidate(filteredBandsProvider),
-                              )
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(AppTheme.spacing16),
-                          itemCount: bands.length,
-                          itemBuilder: (context, index) {
-                            return BandCard(
-                              band: bands[index],
-                              onTap: () =>
-                                  context.push('/bands/${bands[index].id}'),
-                            );
-                          },
-                        ),
+              child: PagedListView<Band>(
+                page: bandPage,
+                onLoadMore: ref.read(bandListProvider.notifier).loadMore,
+                onRefresh: ref.read(bandListProvider.notifier).refresh,
+                skeleton: const BandCardSkeleton(),
+                itemBuilder: (band) => BandCard(
+                  band: band,
+                  onTap: () => context.push('/bands/${band.id}'),
                 ),
-                loading: () => ListView.builder(
-                  padding: const EdgeInsets.all(AppTheme.spacing16),
-                  itemCount: 5,
-                  itemBuilder: (context, index) => const BandCardSkeleton(),
-                ),
-                error: (error, stackTrace) => ErrorStateWidget(
-                  error: error,
-                  stackTrace: stackTrace,
-                  onRetry: () => ref.invalidate(filteredBandsProvider),
-                ),
+                empty: filters.hasActiveFilters
+                    ? EmptyStateWidget(
+                        type: EmptyStateType.noSearchResults,
+                        customTitle: 'No Bands Found',
+                        customMessage:
+                            'No bands match your current filters. Try adjusting your filter criteria.',
+                        actionLabel: 'Clear Filters',
+                        onAction: ref
+                            .read(bandFiltersProvider.notifier)
+                            .clearAll,
+                      )
+                    : EmptyStateWidget(
+                        type: EmptyStateType.noBands,
+                        onAction: ref.read(bandListProvider.notifier).refresh,
+                      ),
               ),
             ),
           ],

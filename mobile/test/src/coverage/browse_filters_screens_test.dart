@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dartz/dartz.dart' hide State;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -5,9 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soundcheck_flutter/src/core/api/dio_client.dart';
 import 'package:soundcheck_flutter/src/core/error/failures.dart';
 import 'package:soundcheck_flutter/src/core/providers/providers.dart';
+import 'package:soundcheck_flutter/src/features/bands/data/band_repository.dart';
+import 'package:soundcheck_flutter/src/features/bands/domain/band.dart';
 import 'package:soundcheck_flutter/src/features/bands/presentation/band_filters_notifier.dart';
 import 'package:soundcheck_flutter/src/features/bands/presentation/bands_screen.dart';
 import 'package:soundcheck_flutter/src/features/bands/presentation/widgets/band_filters_sheet.dart';
+import 'package:soundcheck_flutter/src/features/discover/presentation/providers/discover_providers.dart';
 import 'package:soundcheck_flutter/src/features/venues/data/venue_repository.dart';
 import 'package:soundcheck_flutter/src/features/venues/domain/paginated_venues.dart';
 import 'package:soundcheck_flutter/src/features/venues/domain/venue.dart';
@@ -16,13 +22,17 @@ import 'package:soundcheck_flutter/src/features/venues/presentation/venue_filter
 import 'package:soundcheck_flutter/src/features/venues/presentation/venue_filters_state.dart';
 import 'package:soundcheck_flutter/src/features/venues/presentation/venues_screen.dart';
 import 'package:soundcheck_flutter/src/features/venues/presentation/widgets/venue_filters_sheet.dart';
+import 'package:soundcheck_flutter/src/shared/widgets/error_state_widget.dart';
 
 void main() {
   testWidgets('BandsScreen exposes empty, active-filter, and sheet behavior', (
     tester,
   ) async {
     final container = ProviderContainer(
-      overrides: [filteredBandsProvider.overrideWith((ref) async => const [])],
+      overrides: [
+        bandRepositoryProvider.overrideWithValue(_BandRepositoryFake()),
+        genreListProvider.overrideWith((ref) async => ['Rock', 'Metal']),
+      ],
     );
     addTearDown(container.dispose);
     final filterSubscription = container.listen(
@@ -124,6 +134,9 @@ void main() {
     await tester.pump();
     expect(container.read(venueFiltersProvider).minCapacity, 250);
     expect(container.read(venueFiltersProvider).maxCapacity, 5000);
+    // The cursor stays behind the last digit while typing.
+    final max = tester.widget<TextField>(find.widgetWithText(TextField, 'Max'));
+    expect(max.controller!.selection.baseOffset, 4);
 
     final slider = tester.widget<Slider>(find.byType(Slider));
     slider.onChanged?.call(4);
@@ -133,87 +146,104 @@ void main() {
     await tester.tap(find.text('Clear All'));
     await tester.pump();
     expect(container.read(venueFiltersProvider), const VenueFiltersState());
+    expect(max.controller!.text, isEmpty);
   });
 
-  test('paginated venue provider loads, filters, streams, and stops', () async {
+  test('the venue list loads page by page and sends every filter', () async {
     final repository = _VenueRepositoryFake([
-      PaginatedVenues(
-        venues: List.generate(20, _venue),
-        total: 21,
-        page: 1,
-        totalPages: 2,
-      ),
-      PaginatedVenues(venues: [_venue(20)], total: 21, page: 2, totalPages: 2),
-      const PaginatedVenues(venues: [], total: 0, page: 1, totalPages: 1),
+      _page(List.generate(20, _venue)),
+      _page([_venue(20)]),
+      _page([_venue(30)]),
     ]);
-    final container = ProviderContainer(
-      overrides: [venueRepositoryProvider.overrideWithValue(repository)],
-    );
-    addTearDown(container.dispose);
-    final subscription = container.listen(
-      paginatedVenuesProvider,
-      (_, _) {},
-      fireImmediately: true,
-    );
-    addTearDown(subscription.close);
+    final container = _venueContainer(repository);
 
-    await Future<void>.delayed(Duration.zero);
-    await Future<void>.delayed(Duration.zero);
-    expect(container.read(paginatedVenuesProvider).venues, hasLength(20));
+    await pumpEventQueue();
+    expect(container.read(venueListProvider).items, hasLength(20));
 
-    await container.read(paginatedVenuesProvider.notifier).loadMore();
-    expect(container.read(paginatedVenuesProvider).venues, hasLength(21));
-    expect(container.read(paginatedVenuesProvider).hasMore, isFalse);
+    await container.read(venueListProvider.notifier).loadMore();
+    expect(container.read(venueListProvider).items, hasLength(21));
+    expect(container.read(venueListProvider).hasMore, isFalse);
 
-    container
-        .read(paginatedVenuesProvider.notifier)
-        .updateFilters(
-          const VenueFiltersState(
-            cities: ['Detroit'],
-            venueTypes: [VenueType.club],
-            minCapacity: 100,
-            maxCapacity: 2000,
-            minRating: 4,
-          ),
-        );
-    await Future<void>.delayed(Duration.zero);
-    await Future<void>.delayed(Duration.zero);
-    expect(repository.requests.last.city, 'Detroit');
-    expect(repository.requests.last.venueType, 'club');
+    container.read(venueFiltersProvider.notifier)
+      ..setVenueTypes([VenueType.club, VenueType.concertHall])
+      ..setCapacityRange(min: 100, max: 2000)
+      ..setMinRating(4);
+    await pumpEventQueue();
+    expect(repository.requests.last, {
+      'venueType': 'club,concert_hall',
+      'minRating': 4.0,
+      'minCapacity': 100,
+      'maxCapacity': 2000,
+      'sort': 'name',
+      'page': 1,
+    });
+    expect(container.read(venueListProvider).items.single.id, 'venue-30');
   });
 
-  test(
-    'paginated venue provider classifies typed and unknown failures',
-    () async {
-      for (final failure in <Object>[
-        const NetworkFailure('offline'),
-        StateError('malformed'),
-      ]) {
-        final container = ProviderContainer(
-          overrides: [
-            venueRepositoryProvider.overrideWithValue(
-              _VenueRepositoryFake([failure]),
-            ),
-          ],
-        );
-        final subscription = container.listen(
-          paginatedVenuesProvider,
-          (_, _) {},
-          fireImmediately: true,
-        );
-        await Future<void>.delayed(Duration.zero);
-        await Future<void>.delayed(Duration.zero);
+  test('an answer for filters that have changed since is not shown', () async {
+    final slow = Completer<PaginatedVenues>();
+    final repository = _VenueRepositoryFake([
+      slow.future,
+      _page([_venue(2)]),
+    ]);
+    final container = _venueContainer(repository);
+    await pumpEventQueue();
 
-        final error = container.read(paginatedVenuesProvider).error;
-        expect(
-          error,
-          failure is Failure ? same(failure) : isA<UnknownFailure>(),
-        );
-        subscription.close();
-        container.dispose();
-      }
-    },
-  );
+    container.read(venueFiltersProvider.notifier).setMinRating(4);
+    await pumpEventQueue();
+    slow.complete(_page([_venue(1)]));
+    await pumpEventQueue();
+
+    expect(container.read(venueListProvider).items.single.id, 'venue-2');
+  });
+
+  testWidgets('BandsScreen says when loading failed, and retries', (
+    tester,
+  ) async {
+    final repository = _BandRepositoryFake(
+      failure: const NetworkFailure('offline'),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [bandRepositoryProvider.overrideWithValue(repository)],
+        child: const MaterialApp(home: BandsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ErrorStateWidget), findsOneWidget);
+
+    repository.failure = null;
+    tester.widget<ErrorStateWidget>(find.byType(ErrorStateWidget)).onRetry!();
+    await tester.pumpAndSettle();
+    expect(find.byType(ErrorStateWidget), findsNothing);
+  });
+
+  testWidgets('VenuesScreen loads the next page at the end and can retry it', (
+    tester,
+  ) async {
+    final repository = _VenueRepositoryFake([
+      _page(List.generate(20, _venue)),
+      const NetworkFailure('offline'),
+      _page([_venue(20)]),
+    ]);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [venueRepositoryProvider.overrideWithValue(repository)],
+        child: const MaterialApp(home: VenuesScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.requests, hasLength(1));
+
+    await tester.scrollUntilVisible(find.text('Retry'), 500, maxScrolls: 100);
+    expect(repository.requests, hasLength(2));
+
+    await tester.ensureVisible(find.text('Retry'));
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Venue 20'), 500);
+    expect(repository.requests, hasLength(3));
+  });
 
   testWidgets('VenuesScreen renders an empty result and opens filters', (
     tester,
@@ -248,16 +278,32 @@ Venue _venue(int index) {
   );
 }
 
-class _VenueRequest {
-  const _VenueRequest({
-    required this.city,
-    required this.venueType,
-    required this.page,
-  });
+PaginatedVenues _page(List<Venue> venues) =>
+    PaginatedVenues(venues: venues, total: 0, page: 1, totalPages: 1);
 
-  final String? city;
-  final String? venueType;
-  final int page;
+ProviderContainer _venueContainer(VenueRepository repository) {
+  final container = ProviderContainer(
+    overrides: [venueRepositoryProvider.overrideWithValue(repository)],
+  );
+  addTearDown(container.dispose);
+  container.listen(venueListProvider, (_, _) {}, fireImmediately: true);
+  return container;
+}
+
+class _BandRepositoryFake extends Fake implements BandRepository {
+  _BandRepositoryFake({this.failure});
+
+  Failure? failure;
+
+  @override
+  Future<Either<Failure, List<Band>>> getBands({
+    String? search,
+    String? genre,
+    double? minRating,
+    String? sortBy,
+    int page = 1,
+    int limit = 20,
+  }) async => failure == null ? const Right([]) : Left(failure!);
 }
 
 class _VenueRepositoryFake extends VenueRepository {
@@ -266,7 +312,7 @@ class _VenueRepositoryFake extends VenueRepository {
       super(dioClient: DioClient(secureStorage: const FlutterSecureStorage()));
 
   final List<Object> _outcomes;
-  final requests = <_VenueRequest>[];
+  final requests = <Map<String, Object>>[];
 
   @override
   Future<PaginatedVenues> getVenues({
@@ -280,9 +326,17 @@ class _VenueRepositoryFake extends VenueRepository {
     int? maxCapacity,
     String? sortBy,
   }) async {
-    requests.add(_VenueRequest(city: city, venueType: venueType, page: page));
+    requests.add({
+      'venueType': ?venueType,
+      'minRating': ?minRating,
+      'minCapacity': ?minCapacity,
+      'maxCapacity': ?maxCapacity,
+      'sort': ?sortBy,
+      'page': page,
+    });
     final outcome = _outcomes.removeAt(0);
     if (outcome is PaginatedVenues) return outcome;
+    if (outcome is Future<PaginatedVenues>) return outcome;
     throw outcome;
   }
 }

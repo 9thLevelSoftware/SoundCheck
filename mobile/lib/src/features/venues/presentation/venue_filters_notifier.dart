@@ -23,20 +23,6 @@ class VenueFilters extends _$VenueFilters {
     state = state.copyWith(venueTypes: types);
   }
 
-  void toggleCity(String city) {
-    final cities = List<String>.from(state.cities);
-    if (cities.contains(city)) {
-      cities.remove(city);
-    } else {
-      cities.add(city);
-    }
-    state = state.copyWith(cities: cities);
-  }
-
-  void setCities(List<String> cities) {
-    state = state.copyWith(cities: cities);
-  }
-
   void setCapacityRange({int? min, int? max}) {
     state = state.copyWith(minCapacity: min, maxCapacity: max);
   }

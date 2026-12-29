@@ -22,7 +22,6 @@ class BandRepository {
   Future<Either<Failure, List<Band>>> getBands({
     String? search,
     String? genre,
-    String? hometown,
     double? minRating,
     String? sortBy,
     int page = 1,
@@ -33,7 +32,6 @@ class BandRepository {
 
       if (search != null) queryParams['q'] = search;
       if (genre != null) queryParams['genre'] = genre;
-      if (hometown != null) queryParams['hometown'] = hometown;
       if (minRating != null) queryParams['rating'] = minRating;
       if (sortBy != null) queryParams['sort'] = sortBy;
 

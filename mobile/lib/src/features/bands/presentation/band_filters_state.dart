@@ -58,7 +58,6 @@ extension BandSortByExtension on BandSortBy {
 sealed class BandFiltersState with _$BandFiltersState {
   const factory BandFiltersState({
     @Default([]) List<String> genres,
-    @Default([]) List<String> hometowns,
     double? minRating,
     @Default(BandSortBy.nameAsc) BandSortBy sortBy,
   }) = _BandFiltersState;
@@ -69,36 +68,17 @@ sealed class BandFiltersState with _$BandFiltersState {
   int get activeFilterCount {
     int count = 0;
     if (genres.isNotEmpty) count++;
-    if (hometowns.isNotEmpty) count++;
     if (minRating != null) count++;
     return count;
   }
 
   /// Check if any filters are active
   bool get hasActiveFilters {
-    return genres.isNotEmpty || hometowns.isNotEmpty || minRating != null;
+    return genres.isNotEmpty || minRating != null;
   }
 
   /// Clear all filters
   BandFiltersState clearAll() {
     return const BandFiltersState();
-  }
-
-  /// Convert to query parameters for API
-  Map<String, dynamic> toQueryParams() {
-    final params = <String, dynamic>{};
-
-    if (genres.isNotEmpty) {
-      params['genre'] = genres.join(',');
-    }
-    if (hometowns.isNotEmpty) {
-      params['hometown'] = hometowns.join(',');
-    }
-    if (minRating != null) {
-      params['minRating'] = minRating;
-    }
-    params['sort'] = sortBy.apiValue;
-
-    return params;
   }
 }

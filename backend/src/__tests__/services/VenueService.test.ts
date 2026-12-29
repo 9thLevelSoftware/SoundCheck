@@ -157,7 +157,7 @@ describe('VenueService', () => {
 
       expect(mockDb.query).toHaveBeenCalledTimes(2);
       const [, params] = mockDb.query.mock.calls[1];
-      expect(params).toContain('club');
+      expect(params).toContainEqual(['club']);
     });
 
     it('should filter venues by minimum rating', async () => {

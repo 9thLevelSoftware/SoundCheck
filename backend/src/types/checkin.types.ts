@@ -39,7 +39,11 @@ export interface PaginationQuery {
 export interface SearchQuery extends PaginationQuery {
   q?: string;
   city?: string;
+  /** One genre, or several separated by commas */
   genre?: string;
-  venueType?: import('./venue.types').VenueType;
+  /** One venue type, or several separated by commas */
+  venueType?: string;
   rating?: number;
+  minCapacity?: number;
+  maxCapacity?: number;
 }
