@@ -21,6 +21,8 @@ export const QueueContracts = {
       checkCancellations: 'check-cancellations',
       regionSync: 'region-sync',
       retentionCleanup: 'retention-cleanup',
+      showReminders: 'show-reminders',
+      wishlistAlerts: 'wishlist-alerts',
     },
   },
   imageModeration: {

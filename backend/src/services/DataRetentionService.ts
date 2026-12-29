@@ -214,7 +214,11 @@ export class DataRetentionService {
         userId,
       ]);
       await client.query('DELETE FROM password_reset_tokens WHERE user_id = $1', [userId]);
-      await client.query('DELETE FROM email_change_requests WHERE user_id = $1', [userId]);
+      await client.query(
+        `WITH alerts AS (DELETE FROM show_alerts WHERE user_id = $1)
+         DELETE FROM email_change_requests WHERE user_id = $1`,
+        [userId]
+      );
       await client.query('DELETE FROM reports WHERE reporter_id = $1 OR target_user_id = $1', [
         userId,
       ]);

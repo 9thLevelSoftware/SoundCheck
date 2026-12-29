@@ -245,19 +245,6 @@ class NotificationsScreen extends ConsumerWidget {
         break;
 
       case 'show_reminder':
-        // Navigate to band detail (shows are tied to bands)
-        final bandId = notification.show?.band?.id;
-        if (bandId != null) {
-          context.push('/bands/$bandId');
-        } else {
-          // Fallback to venue if available
-          final venueId = notification.show?.venue?.id;
-          if (venueId != null) {
-            context.push('/venues/$venueId');
-          }
-        }
-        break;
-
       case 'event_cancelled':
       case 'event_rescheduled':
         final eventId = notification.show?.id ?? notification.showId;
@@ -433,8 +420,8 @@ class _NotificationItem extends StatelessWidget {
         break;
       case 'show_reminder':
         final bandName = notification.show?.band?.name ?? 'A show';
-        title = 'Reminder: $bandName is playing soon';
-        subtitle = notification.show?.venue?.name;
+        title = notification.title ?? 'Reminder: $bandName is playing soon';
+        subtitle = notification.message ?? notification.show?.venue?.name;
         break;
       case 'new_follower':
         final username = notification.fromUser?.username ?? 'Someone';

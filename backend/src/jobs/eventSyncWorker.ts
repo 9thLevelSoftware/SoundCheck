@@ -2,10 +2,11 @@
  * BullMQ Worker for Event Sync Jobs
  *
  * Processes jobs from the 'event-sync' queue by calling EventSyncService.
- * Handles three job types:
+ * Handles these job types:
  *   - 'scheduled-sync': Regular 4-hour sync of all regions
  *   - 'check-cancellations': Daily cancellation/rescheduling check
  *   - 'region-sync': On-demand sync of a single region
+ *   - 'retention-cleanup', 'show-reminders', 'wishlist-alerts': other recurring work
  *
  * Concurrency is set to 1 to simplify rate limiting against the
  * Ticketmaster API (TicketmasterAdapter handles per-second limits).
@@ -16,6 +17,7 @@
 import { Worker, Job } from 'bullmq';
 import { createBullMQConnection, getRedisUrl } from '../config/redis';
 import { EventSyncService } from '../services/EventSyncService';
+import { ShowAlertService } from '../services/ShowAlertService';
 import { runRetentionJob } from '../scripts/retentionJob';
 import { captureException } from '../utils/sentry';
 import logger from '../utils/logger';
@@ -26,12 +28,14 @@ type EventSyncJob = Pick<Job, 'id' | 'name' | 'data'>;
 export type EventSyncProcessorDependencies = {
   createEventSyncService: () => Pick<EventSyncService, 'runSync'>;
   runRetention: () => Promise<unknown>;
+  createShowAlertService: () => Pick<ShowAlertService, 'sendReminders' | 'sendWishlistAlerts'>;
   now: () => number;
 };
 
 const defaultEventSyncDependencies: EventSyncProcessorDependencies = {
   createEventSyncService: () => new EventSyncService(),
   runRetention: runRetentionJob,
+  createShowAlertService: () => new ShowAlertService(),
   now: Date.now,
 };
 
@@ -55,6 +59,10 @@ export async function processEventSyncJob(
     await syncService.runSync(job.data?.regionId);
   } else if (job.name === QueueContracts.eventSync.jobs.retentionCleanup) {
     await dependencies.runRetention();
+  } else if (job.name === QueueContracts.eventSync.jobs.showReminders) {
+    await dependencies.createShowAlertService().sendReminders();
+  } else if (job.name === QueueContracts.eventSync.jobs.wishlistAlerts) {
+    await dependencies.createShowAlertService().sendWishlistAlerts();
   } else {
     logger.warn(`Unknown job name: ${job.name}`, { jobId: job.id });
   }

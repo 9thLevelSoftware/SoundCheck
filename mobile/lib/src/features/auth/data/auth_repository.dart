@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
@@ -6,6 +7,7 @@ import '../../../core/api/dio_client.dart';
 import '../../../core/api/api_config.dart';
 import '../../../core/api/auth_session_store.dart';
 import '../../../core/error/failures.dart';
+import '../../../core/services/log_service.dart';
 import '../domain/user.dart';
 
 class AuthPersistenceResult {
@@ -123,10 +125,29 @@ class AuthRepository {
     await _authSessionStore.invalidateIfActiveRevision(revision);
   }
 
+  /// End the session on the server too. Logging out must work offline, so this
+  /// does not hold it up or fail it.
+  Future<void> _revoke(String refreshToken) async {
+    try {
+      await _dioClient.post(
+        '/tokens/revoke',
+        data: {'refreshToken': refreshToken},
+      );
+    } catch (e) {
+      LogService.d('Could not revoke the session: ${e.runtimeType}');
+    }
+  }
+
   /// Logout user
   Future<Either<Failure, AuthSessionInvalidationResult>> logout() async {
     try {
-      return Right(await _authSessionStore.invalidate());
+      final session = await _authSessionStore.readSession();
+      final result = await _authSessionStore.invalidate();
+      final refreshToken = session?.refreshToken;
+      if (refreshToken != null && refreshToken.isNotEmpty) {
+        unawaited(_revoke(refreshToken));
+      }
+      return Right(result);
     } catch (e) {
       return Left(_mapErrorToFailure(e));
     }
