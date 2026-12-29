@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:soundcheck_flutter/src/core/api/dio_client.dart';
 import 'package:soundcheck_flutter/src/core/error/failures.dart';
 import 'package:soundcheck_flutter/src/core/providers/providers.dart';
@@ -126,6 +127,48 @@ void main() {
       expect(find.text('Could not load check-in'), findsNothing);
     });
 
+    testWidgets('the owner can delete a check-in after confirming', (
+      tester,
+    ) async {
+      final repository = _DetailRepository();
+      final webSocket = _TrackingWebSocketService();
+      addTearDown(webSocket.dispose);
+
+      final router = GoRouter(
+        initialLocation: '/checkins/checkin-1',
+        routes: [
+          GoRoute(
+            path: '/checkins/:id',
+            builder: (_, _) =>
+                const CheckInDetailScreen(checkinId: 'checkin-1'),
+          ),
+          GoRoute(path: '/feed', builder: (_, _) => const Text('Feed')),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            checkInRepositoryProvider.overrideWithValue(repository),
+            webSocketServiceProvider.overrideWithValue(webSocket),
+            authStateProvider.overrideWithBuild((_, _) async => _currentUser),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete check-in'));
+      await tester.pumpAndSettle();
+      expect(repository.deletedIds, isEmpty);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(repository.deletedIds, ['checkin-1']);
+      expect(find.text('Feed'), findsOneWidget);
+    });
+
     testWidgets('comment failures remain visible while detail stays usable', (
       tester,
     ) async {
@@ -184,10 +227,7 @@ CheckIn _completeCheckIn() {
     venueRating: 4,
     noteText: 'An unforgettable encore',
     eventId: 'event-1',
-    event: CheckInEvent(
-      id: 'event-1',
-      eventDate: '2026-07-27T20:00:00Z',
-    ),
+    event: CheckInEvent(id: 'event-1', eventDate: '2026-07-27T20:00:00Z'),
     band: CheckInBand(id: 'band-1', name: 'The Headliners', genre: 'Rock'),
     venue: CheckInVenue(
       id: 'venue-1',
@@ -221,6 +261,14 @@ class _DetailRepository extends CheckInRepository {
   int detailCalls = 0;
   int commentCalls = 0;
   final List<String> toastedIds = [];
+  final List<String> deletedIds = [];
+
+  @override
+  Future<Either<Failure, void>> deleteCheckIn(String id) async {
+    deletedIds.add(id);
+    return const Right(null);
+  }
+
   final List<(String, String)> addedComments = [];
 
   @override

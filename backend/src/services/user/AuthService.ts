@@ -15,7 +15,12 @@ import { PasswordResetService } from '../PasswordResetService';
 import { User, CreateUserRequest, LoginRequest, AuthResponse } from '../../types';
 import { AuthUtils, generateRefreshToken } from '../../utils/auth';
 import { mapDbUserToUser, sanitizeUserForClient } from '../../utils/dbMappers';
-import { clientStatusError, ForbiddenError, ServiceUnavailableError, UnauthorizedError } from '../../utils/errors';
+import {
+  clientStatusError,
+  ForbiddenError,
+  ServiceUnavailableError,
+  UnauthorizedError,
+} from '../../utils/errors';
 import { logError, logWarn } from '../../utils/logger';
 
 export class AuthService {

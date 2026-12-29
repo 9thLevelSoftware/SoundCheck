@@ -290,12 +290,7 @@ export class UserController {
     const parsedLimit = Math.min(Math.max(parseInt(limit as string, 10) || 20, 1), 50);
     const parsedOffset = Math.max(parseInt(offset as string, 10) || 0, 0);
 
-    const result = await this.userService.searchUsers(
-      q,
-      parsedLimit,
-      parsedOffset,
-      req.user?.id
-    );
+    const result = await this.userService.searchUsers(q, parsedLimit, parsedOffset, req.user?.id);
 
     const response: ApiResponse = {
       success: true,
@@ -340,7 +335,7 @@ export class UserController {
    * Keep a profile photo in R2, which survives a deploy. The local disk is only
    * for machines with no R2 configured.
    */
-  private async storeProfileImage(file: Express.Multer.File): Promise<string> {
+  private async storeProfileImage(file: NonNullable<Request['file']>): Promise<string> {
     if (!r2Service.configured) {
       const baseUrl = process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
       return `${baseUrl}/api/uploads/profiles/${file.filename}`;

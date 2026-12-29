@@ -83,7 +83,8 @@ export class DiscoveryService {
   ): Promise<Event[]> {
     // Versioned rather than deleted: one user has an entry per location and limit.
     const version = await getCacheVersion(CacheKeys.recommendations(userId));
-    const place = lat !== undefined && lon !== undefined ? `${lat.toFixed(2)}:${lon.toFixed(2)}` : '-';
+    const place =
+      lat !== undefined && lon !== undefined ? `${lat.toFixed(2)}:${lon.toFixed(2)}` : '-';
     return cache.getOrSet(
       `${CacheKeys.recommendations(userId)}:v${version}:${place}:${radiusKm ?? '-'}:${limit}`,
       () => this.computeRecommendations(userId, lat, lon, radiusKm, limit),

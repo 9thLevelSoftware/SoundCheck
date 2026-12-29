@@ -72,7 +72,9 @@ class _BadgeCollectionScreenState extends ConsumerState<BadgeCollectionScreen> {
         .listen((msg) {
           if (!mounted) return;
           final badgeName = msg.payload['badgeName'] as String? ?? 'New Badge';
-          final badgeColor = parseHexColor(msg.payload['badgeColor'] as String?);
+          final badgeColor = parseHexColor(
+            msg.payload['badgeColor'] as String?,
+          );
 
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(

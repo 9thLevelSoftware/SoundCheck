@@ -55,20 +55,23 @@ class ShareCardPreview extends StatelessWidget {
     return cardUrls.when(
       loading: () => _buildShimmer(context),
       error: (_, _) => _buildErrorState(context),
-      data: (urls) => ClipRRect(
-        borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
-        child: Image.network(
-          urls.ogUrl,
-          width: double.infinity,
-          height: 180,
-          fit: BoxFit.cover,
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return _buildShimmer(context);
-          },
-          errorBuilder: (ctx, _, _) => _buildErrorState(ctx),
-        ),
-      ),
+      // The API returns empty URLs when it has nowhere to store the images.
+      data: (urls) => urls.ogUrl.isEmpty
+          ? _buildErrorState(context)
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
+              child: Image.network(
+                urls.ogUrl,
+                width: double.infinity,
+                height: 180,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return _buildShimmer(context);
+                },
+                errorBuilder: (ctx, _, _) => _buildErrorState(ctx),
+              ),
+            ),
     );
   }
 
@@ -116,8 +119,15 @@ class ShareCardPreview extends StatelessWidget {
   }
 
   Widget _buildShareButtons(BuildContext context) {
-    final hasUrls = cardUrls.hasValue;
-    final urls = hasUrls ? cardUrls.value : null;
+    final urls = cardUrls.value;
+    final storiesUrl = urls?.storiesUrl ?? '';
+
+    Future<void> shareImage(Future<bool> Function(String) share) async {
+      if (await share(storiesUrl) || !context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not share the image. Try again.')),
+      );
+    }
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -125,39 +135,27 @@ class ShareCardPreview extends StatelessWidget {
         _ShareButton(
           icon: Icons.camera_alt,
           label: 'Stories',
-          onTap: hasUrls && urls != null
-              ? () =>
-                    SocialShareService.shareToInstagramStories(urls.storiesUrl)
-              : null,
+          onTap: storiesUrl.isEmpty
+              ? null
+              : () => shareImage(SocialShareService.shareToInstagramStories),
         ),
         const SizedBox(width: 24),
         _ShareButton(
           icon: Icons.music_note,
           label: 'TikTok',
-          onTap: hasUrls && urls != null
-              ? () => SocialShareService.shareToTikTok(urls.storiesUrl)
-              : null,
+          onTap: storiesUrl.isEmpty
+              ? null
+              : () => shareImage(SocialShareService.shareToTikTok),
         ),
         const SizedBox(width: 24),
         _ShareButton(
           icon: Icons.share,
           label: 'Share',
-          onTap: () {
-            if (hasUrls && urls != null) {
-              SocialShareService.shareGeneric(
-                text: shareText,
-                imageUrl: urls.ogUrl,
-                shareUrl: shareUrl,
-              );
-            } else {
-              // Fallback: share text only
-              SocialShareService.shareGeneric(
-                text: shareText,
-                imageUrl: '',
-                shareUrl: shareUrl,
-              );
-            }
-          },
+          onTap: () => SocialShareService.shareGeneric(
+            text: shareText,
+            imageUrl: urls?.ogUrl ?? '',
+            shareUrl: shareUrl,
+          ),
         ),
       ],
     );

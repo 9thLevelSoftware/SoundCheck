@@ -49,6 +49,12 @@ abstract interface class SocialAuthPlatform {
   Future<void> signOutGoogle();
 }
 
+/// OAuth client IDs, set with --dart-define. On iOS the client ID is required
+/// and the SDK aborts without it. Android can read the server ID from
+/// google-services.json instead.
+const googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+const _googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+
 class DefaultSocialAuthPlatform implements SocialAuthPlatform {
   final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
   Completer<void>? _initCompleter;
@@ -59,7 +65,12 @@ class DefaultSocialAuthPlatform implements SocialAuthPlatform {
     }
     _initCompleter = Completer<void>();
     try {
-      await _googleSignIn.initialize();
+      await _googleSignIn.initialize(
+        clientId: googleIosClientId.isEmpty ? null : googleIosClientId,
+        serverClientId: _googleServerClientId.isEmpty
+            ? null
+            : _googleServerClientId,
+      );
       _initCompleter!.complete();
     } catch (_) {
       _initCompleter = null;
@@ -72,7 +83,12 @@ class DefaultSocialAuthPlatform implements SocialAuthPlatform {
     await _ensureGoogleSignInInitialized();
     var account = await _googleSignIn.attemptLightweightAuthentication();
     if (account == null && _googleSignIn.supportsAuthenticate()) {
-      account = await _googleSignIn.authenticate();
+      try {
+        account = await _googleSignIn.authenticate();
+      } on GoogleSignInException catch (error) {
+        if (error.code == GoogleSignInExceptionCode.canceled) return null;
+        rethrow;
+      }
     }
     if (account == null) return null;
 

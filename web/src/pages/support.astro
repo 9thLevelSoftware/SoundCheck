@@ -73,10 +73,12 @@ const faqs = [
               class="mt-1 w-full rounded-xl border border-stroke-glass/50 bg-surface-high px-4 py-3 font-body text-chrome placeholder:text-muted focus:border-cyan focus:outline-none focus:ring-1 focus:ring-cyan"
             />
           </div>
-          <button type="submit" class="btn-neon">Send message</button>
+          <button type="submit" class="btn-neon">Write email</button>
           <p class="font-body text-xs text-muted">
-            <!-- TODO: Wire to POST /api/support on backend when endpoint is available -->
-            Form opens your email client. For account deletion, use the
+            This opens your email app with the message filled in. If nothing opens, write to
+            <a href="mailto:support@soundcheck.app" class="text-cyan hover:underline"
+              >support@soundcheck.app</a
+            >. For account deletion, use the
             <a href="/delete-account" class="text-cyan hover:underline">delete account page</a>.
           </p>
         </form>

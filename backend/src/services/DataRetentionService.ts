@@ -148,7 +148,7 @@ export class DataRetentionService {
     let deletedWishlists: number;
     let revokedTokens: number;
     let anonymizedCheckinPhotos: number;
-    let photoUrls: string[] = [];
+    let photoUrls: string[];
 
     try {
       await client.query('BEGIN');

@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/providers.dart';
 import '../../../shared/utils/date_formatter.dart';
+import '../../../shared/utils/open_link.dart';
 import '../../../shared/widgets/brand_widgets.dart';
 import '../../checkins/domain/checkin.dart';
 import '../domain/band.dart';
@@ -836,13 +836,6 @@ class _SocialLinksSection extends StatelessWidget {
 
   const _SocialLinksSection({required this.band});
 
-  Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -854,28 +847,28 @@ class _SocialLinksSection extends StatelessWidget {
             _SocialIcon(
               icon: Icons.audiotrack,
               color: const Color(0xFF1DB954),
-              onTap: () => _launchUrl(band.spotifyUrl!),
+              onTap: () => openLink(context, band.spotifyUrl!),
               semanticLabel: 'Open Spotify',
             ),
           if (band.instagramUrl != null)
             _SocialIcon(
               icon: Icons.camera_alt,
               color: const Color(0xFFE4405F),
-              onTap: () => _launchUrl(band.instagramUrl!),
+              onTap: () => openLink(context, band.instagramUrl!),
               semanticLabel: 'Open Instagram',
             ),
           if (band.facebookUrl != null)
             _SocialIcon(
               icon: Icons.facebook,
               color: const Color(0xFF1877F2),
-              onTap: () => _launchUrl(band.facebookUrl!),
+              onTap: () => openLink(context, band.facebookUrl!),
               semanticLabel: 'Open Facebook',
             ),
           if (band.websiteUrl != null)
             _SocialIcon(
               icon: Icons.language,
               color: AppTheme.voltLime,
-              onTap: () => _launchUrl(band.websiteUrl!),
+              onTap: () => openLink(context, band.websiteUrl!),
               semanticLabel: 'Open website',
             ),
         ],

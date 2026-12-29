@@ -13,7 +13,9 @@ export const QueueContracts = {
     },
   },
   eventSync: {
-    queueName: 'event-sync',
+    // v2: BullMQ 6 refuses the recurring-job records that BullMQ 5 left in the
+    // old 'event-sync' queue, so the schedules start clean under a new name.
+    queueName: 'event-sync-v2',
     jobs: {
       scheduledSync: 'scheduled-sync',
       checkCancellations: 'check-cancellations',

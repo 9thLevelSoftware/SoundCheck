@@ -9,10 +9,12 @@ import 'package:soundcheck_flutter/src/core/api/dio_client.dart';
 import 'package:soundcheck_flutter/src/core/error/failures.dart';
 import 'package:soundcheck_flutter/src/core/providers/providers.dart';
 import 'package:soundcheck_flutter/src/core/services/websocket_service.dart';
+import 'package:soundcheck_flutter/src/features/bands/data/band_repository.dart';
 import 'package:soundcheck_flutter/src/features/bands/domain/band.dart';
 import 'package:soundcheck_flutter/src/features/checkins/data/checkin_repository.dart';
 import 'package:soundcheck_flutter/src/features/checkins/domain/checkin.dart';
 import 'package:soundcheck_flutter/src/features/checkins/domain/nearby_event.dart';
+import 'package:soundcheck_flutter/src/features/checkins/domain/vibe_tag.dart';
 import 'package:soundcheck_flutter/src/features/checkins/presentation/checkin_screen.dart';
 import 'package:soundcheck_flutter/src/features/checkins/presentation/providers/checkin_providers.dart';
 import 'package:soundcheck_flutter/src/features/sharing/presentation/celebration_screen.dart';
@@ -48,7 +50,7 @@ void main() {
       expect(find.text('Summer Sound'), findsOneWidget);
       expect(find.text('SoundCheck Hall, New York'), findsOneWidget);
       expect(find.text('1.2 km'), findsOneWidget);
-      expect(find.text('Doors: 18:30 | Starts: 20:00'), findsOneWidget);
+      expect(find.text('Doors: 6:30 PM | Starts: 8:00 PM'), findsOneWidget);
       expect(find.text('The Headliners'), findsOneWidget);
       expect(find.text('12 checked in'), findsOneWidget);
 
@@ -200,9 +202,53 @@ void main() {
       expect(request.venueId, 'venue-1');
       expect(request.rating, 4);
       expect(request.comment, 'Great show');
-      expect(request.vibeTagIds, contains('mosh_pit'));
+      expect(request.vibeTagIds, ['vibe-6']);
       expect(find.text('Celebrating The Headliners'), findsOneWidget);
       expect(find.text('manual-checkin at SoundCheck Hall'), findsOneWidget);
+    });
+
+    testWidgets('a band and a venue that search does not know can be added', (
+      tester,
+    ) async {
+      final repository = _ScreenCheckInRepository(
+        manualResults: [Right(_checkIn('manual-checkin'))],
+      );
+      final webSocket = _ScreenWebSocketService();
+      addTearDown(webSocket.dispose);
+
+      await tester.pumpWidget(
+        _app(
+          repository: repository,
+          webSocket: webSocket,
+          nearbyEvents: const [],
+          bands: const [],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Check in manually'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Garage Kids');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add "Garage Kids"'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Select venue...'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'The Shed');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add "The Shed"'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Leeds');
+      await tester.tap(find.text('Add venue'));
+      await tester.pumpAndSettle();
+      expect(find.text('The Shed, Leeds'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Check In'));
+      await tester.tap(find.text('Check In'));
+      await _pumpAsyncAction(tester);
+      expect(repository.manualRequests.single.bandId, 'new-band');
+      expect(repository.manualRequests.single.venueId, 'new-venue');
     });
 
     testWidgets('manual duplicate is reported and remains retryable', (
@@ -262,6 +308,7 @@ Widget _app({
   required _ScreenCheckInRepository repository,
   required _ScreenWebSocketService webSocket,
   required List<NearbyEvent> nearbyEvents,
+  List<Band> bands = const [_band],
 }) {
   final router = GoRouter(
     initialLocation: '/checkin',
@@ -291,7 +338,9 @@ Widget _app({
       venueRepositoryProvider.overrideWithValue(_ScreenVenueRepository()),
       webSocketServiceProvider.overrideWithValue(webSocket),
       nearbyEventsProvider.overrideWith((_) async => nearbyEvents),
-      searchBandsForCheckinProvider.overrideWith((_) async => [_band]),
+      searchBandsForCheckinProvider.overrideWith((_) async => bands),
+      bandRepositoryProvider.overrideWithValue(_ScreenBandRepository()),
+      vibeTagsProvider.overrideWith((_) async => _vibes),
     ],
     child: MaterialApp.router(routerConfig: router),
   );
@@ -319,6 +368,15 @@ const _nearbyEvent = NearbyEvent(
   ],
 );
 
+final _vibes = [
+  for (var i = 0; i < 7; i++)
+    VibeTag(
+      id: 'vibe-$i',
+      name: 'vibe_$i',
+      displayName: i == 6 ? 'Mosh Pit' : 'Vibe $i',
+    ),
+];
+
 const _band = Band(
   id: 'band-1',
   name: 'The Headliners',
@@ -338,6 +396,15 @@ CheckIn _checkIn(String id) => CheckIn(
   band: const CheckInBand(id: 'band-1', name: 'The Headliners'),
   venue: const CheckInVenue(id: 'venue-1', name: 'SoundCheck Hall'),
 );
+
+class _ScreenBandRepository extends BandRepository {
+  _ScreenBandRepository()
+    : super(dioClient: DioClient(secureStorage: const FlutterSecureStorage()));
+
+  @override
+  Future<Either<Failure, Band>> createBand(CreateBandRequest request) async =>
+      Right(_band.copyWith(id: 'new-band', name: request.name));
+}
 
 class _ManualRequest {
   const _ManualRequest({
@@ -402,6 +469,16 @@ class _ScreenCheckInRepository extends CheckInRepository {
 }
 
 class _ScreenVenueRepository extends VenueRepository {
+  @override
+  Future<Venue> createVenue(CreateVenueRequest request) async => Venue(
+    id: 'new-venue',
+    name: '${request.name}, ${request.city}',
+    averageRating: 0,
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  );
+
   _ScreenVenueRepository()
     : super(dioClient: DioClient(secureStorage: const FlutterSecureStorage()));
 

@@ -478,9 +478,10 @@ export class SocialAuthService {
    * Check if a username already exists using a specific database client (for transactions)
    */
   private async usernameExistsWithClient(client: PoolClient, username: string): Promise<boolean> {
-    const result = await client.query(`SELECT 1 FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1`, [
-      username,
-    ]);
+    const result = await client.query(
+      `SELECT 1 FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+      [username]
+    );
     return result.rows.length > 0;
   }
 

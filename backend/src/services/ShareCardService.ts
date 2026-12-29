@@ -19,6 +19,7 @@
 import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
 import fs from 'fs';
+import crypto from 'crypto';
 import { r2Service } from './R2Service';
 import {
   checkinCardOG,
@@ -37,7 +38,6 @@ import {
   WrappedStatData,
 } from '../templates/share-cards/wrapped-stat-card';
 import logger from '../utils/logger';
-import { clientStatusError } from '../utils/errors';
 import { runtimeAssetPaths } from '../runtimeAssets';
 
 // ============================================
@@ -58,7 +58,6 @@ try {
 
 export type ShareCardStorage = {
   readonly isReady: boolean;
-  readonly configured: boolean;
   headObject(key: string): Promise<{ exists: boolean }>;
   getPublicUrl(key: string): string;
   uploadBuffer(buffer: Buffer, key: string, contentType: string): Promise<string>;
@@ -70,7 +69,7 @@ export class ShareCardService {
   /**
    * Generate check-in share card images in both variants.
    *
-   * @param checkinId - Used for the R2 object key (content-addressable)
+   * @param checkinId - Used in the R2 object key
    * @param data - Check-in data to render on the card
    * @returns Public URLs for OG and Stories variants (empty strings if R2 not configured)
    */
@@ -79,15 +78,12 @@ export class ShareCardService {
     data: CheckinCardData
   ): Promise<{ ogUrl: string; storiesUrl: string }> {
     if (!this.storage.isReady) {
-      logger.warn('ShareCardService: R2 not configured, returning placeholder URLs');
+      logger.warn('ShareCardService: R2 not configured, no share card generated');
       return { ogUrl: '', storiesUrl: '' };
     }
-    if (!this.storage.configured) {
-      throw clientStatusError(503, 'Share card generation unavailable: storage not configured');
-    }
 
-    const ogKey = `cards/checkin/${checkinId}-og.png`;
-    const storiesKey = `cards/checkin/${checkinId}-stories.png`;
+    const ogKey = `cards/checkin/${checkinId}-og`;
+    const storiesKey = `cards/checkin/${checkinId}-stories`;
 
     const [ogUrl, storiesUrl] = await Promise.all([
       this.renderAndUpload(checkinCardOG(data), 1200, 630, ogKey),
@@ -109,15 +105,12 @@ export class ShareCardService {
     data: BadgeCardData
   ): Promise<{ ogUrl: string; storiesUrl: string }> {
     if (!this.storage.isReady) {
-      logger.warn('ShareCardService: R2 not configured, returning placeholder URLs');
+      logger.warn('ShareCardService: R2 not configured, no share card generated');
       return { ogUrl: '', storiesUrl: '' };
     }
-    if (!this.storage.configured) {
-      throw clientStatusError(503, 'Share card generation unavailable: storage not configured');
-    }
 
-    const ogKey = `cards/badge/${badgeAwardId}-og.png`;
-    const storiesKey = `cards/badge/${badgeAwardId}-stories.png`;
+    const ogKey = `cards/badge/${badgeAwardId}-og`;
+    const storiesKey = `cards/badge/${badgeAwardId}-stories`;
 
     const [ogUrl, storiesUrl] = await Promise.all([
       this.renderAndUpload(badgeCardOG(data), 1200, 630, ogKey),
@@ -136,14 +129,11 @@ export class ShareCardService {
     data: WrappedSummaryData
   ): Promise<{ ogUrl: string; storiesUrl: string }> {
     if (!this.storage.isReady) {
-      logger.warn('ShareCardService: R2 not configured, returning placeholder URLs');
+      logger.warn('ShareCardService: R2 not configured, no share card generated');
       return { ogUrl: '', storiesUrl: '' };
     }
-    if (!this.storage.configured) {
-      throw clientStatusError(503, 'Share card generation unavailable: storage not configured');
-    }
-    const ogKey = `cards/wrapped/${userId}-${year}-summary-og.png`;
-    const storiesKey = `cards/wrapped/${userId}-${year}-summary-stories.png`;
+    const ogKey = `cards/wrapped/${userId}-${year}-summary-og`;
+    const storiesKey = `cards/wrapped/${userId}-${year}-summary-stories`;
     const [ogUrl, storiesUrl] = await Promise.all([
       this.renderAndUpload(wrappedSummaryCardOG(data), 1200, 630, ogKey),
       this.renderAndUpload(wrappedSummaryCardStories(data), 1080, 1920, storiesKey),
@@ -160,14 +150,11 @@ export class ShareCardService {
     data: WrappedStatData
   ): Promise<{ ogUrl: string; storiesUrl: string }> {
     if (!this.storage.isReady) {
-      logger.warn('ShareCardService: R2 not configured, returning placeholder URLs');
+      logger.warn('ShareCardService: R2 not configured, no share card generated');
       return { ogUrl: '', storiesUrl: '' };
     }
-    if (!this.storage.configured) {
-      throw clientStatusError(503, 'Share card generation unavailable: storage not configured');
-    }
-    const ogKey = `cards/wrapped/${userId}-${year}-${data.statType}-og.png`;
-    const storiesKey = `cards/wrapped/${userId}-${year}-${data.statType}-stories.png`;
+    const ogKey = `cards/wrapped/${userId}-${year}-${data.statType}-og`;
+    const storiesKey = `cards/wrapped/${userId}-${year}-${data.statType}-stories`;
     const [ogUrl, storiesUrl] = await Promise.all([
       this.renderAndUpload(wrappedStatCardOG(data), 1200, 630, ogKey),
       this.renderAndUpload(wrappedStatCardStories(data), 1080, 1920, storiesKey),
@@ -183,15 +170,19 @@ export class ShareCardService {
    * @param element - Satori-compatible element object
    * @param width - Image width in pixels
    * @param height - Image height in pixels
-   * @param key - R2 object key for upload
+   * @param name - R2 object key without its content hash and extension
    * @returns Public URL of the uploaded PNG
    */
   private async renderAndUpload(
     element: any,
     width: number,
     height: number,
-    key: string
+    name: string
   ): Promise<string> {
+    // The key carries a hash of what is drawn, so a card is redrawn when its
+    // numbers change (a rating added later, a Wrapped year still in progress).
+    const digest = crypto.createHash('sha256').update(JSON.stringify(element)).digest('hex');
+    const key = `${name}-${digest.slice(0, 16)}.png`;
     const existing = await this.storage.headObject(key);
     if (existing.exists) {
       return this.storage.getPublicUrl(key);

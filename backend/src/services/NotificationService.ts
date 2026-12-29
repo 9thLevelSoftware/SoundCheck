@@ -370,7 +370,9 @@ export class NotificationService {
         checkinId,
         title: type === 'toast' ? 'New toast' : 'New comment',
         message:
-          type === 'toast' ? 'toasted your check-in' : `commented: ${(preview ?? '').slice(0, 140)}`,
+          type === 'toast'
+            ? 'toasted your check-in'
+            : `commented: ${(preview ?? '').slice(0, 140)}`,
       });
     } catch (error) {
       logger.warn('Check-in activity notification failed', {

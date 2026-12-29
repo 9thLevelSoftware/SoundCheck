@@ -279,6 +279,40 @@ void main() {
       },
     );
 
+    for (final (status, keepsSession) in [
+      (503, true),
+      (429, true),
+      (401, false),
+    ]) {
+      test('refresh answered $status ${keepsSession ? 'keeps' : 'ends'} '
+          'the session', () async {
+        storagePlatform.values.addAll({
+          ApiConfig.tokenKey: 'token-a',
+          'refresh_token': 'refresh-token-a',
+          ApiConfig.userKey: jsonEncode(_userA.toJson()),
+        });
+        final adapter = _RouteAdapter(
+          (options) async => _jsonResponseBody({
+            'success': false,
+            'message': 'no',
+          }, statusCode: options.path == '/tokens/refresh' ? status : 401),
+        );
+        final client = DioClient(
+          secureStorage: const FlutterSecureStorage(),
+          dio: Dio(BaseOptions(baseUrl: ApiConfig.baseUrl))
+            ..httpClientAdapter = adapter,
+          refreshDio: Dio(BaseOptions(baseUrl: ApiConfig.baseUrl))
+            ..httpClientAdapter = adapter,
+        );
+        await client.authSessionStore.readSession();
+
+        await expectLater(client.get('/protected'), throwsA(isA<Failure>()));
+
+        final session = await client.authSessionStore.readSession();
+        expect(session?.accessToken, keepsSession ? 'token-a' : isNull);
+      });
+    }
+
     test('delayed Dio refresh for A cannot overwrite committed B', () async {
       storagePlatform.values.addAll({
         ApiConfig.tokenKey: 'token-a',

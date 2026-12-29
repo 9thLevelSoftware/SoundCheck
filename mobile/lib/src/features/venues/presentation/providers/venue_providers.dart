@@ -138,13 +138,6 @@ class PaginatedVenuesNotifier extends _$PaginatedVenuesNotifier {
     // Load first page with new filters
     loadMore();
   }
-
-  /// Search venues by query text
-  void search(String query) {
-    // Note: For search, we might want a separate notifier
-    // This is a placeholder for future search functionality
-    refresh();
-  }
 }
 
 /// Provider for filtered venues using the paginated notifier
