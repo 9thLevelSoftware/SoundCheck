@@ -134,6 +134,19 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const Divider(),
 
+                if (ref.watch(accountSettingsProvider).value?.isAdmin ??
+                    false) ...[
+                  const _SectionHeader(title: 'Admin'),
+                  _SettingsTile(
+                    title: 'Moderation',
+                    subtitle: 'Reported content and ownership claims',
+                    leading: const Icon(Icons.shield_outlined),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/profile/settings/admin'),
+                  ),
+                  const Divider(),
+                ],
+
                 // Privacy Section
                 const _SectionHeader(title: 'Privacy & Legal'),
                 _SettingsTile(
@@ -213,6 +226,13 @@ class SettingsScreen extends ConsumerWidget {
 
                 // Account Section
                 const _SectionHeader(title: 'Account'),
+                _SettingsTile(
+                  title: 'Sign-in and security',
+                  subtitle: 'Email, password, Google and Apple',
+                  leading: const Icon(Icons.lock_outline),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/profile/settings/security'),
+                ),
                 if (ref.watch(pendingDeletionProvider).value
                     case final deletionDate?)
                   _SettingsTile(

@@ -10,6 +10,9 @@ import crypto from 'crypto';
 import logger from '../utils/logger';
 import { BadRequestError, clientStatusError, ForbiddenError } from '../utils/errors';
 import { getRedis } from '../utils/redisRateLimiter';
+import { AppleTokenService } from './AppleTokenService';
+
+export type SocialProvider = 'google' | 'apple';
 
 /**
  * OAuth state validation error
@@ -49,7 +52,7 @@ export class SocialAuthService {
   private db = Database.getInstance();
   private googleClient: OAuth2Client;
 
-  constructor() {
+  constructor(private appleTokens: AppleTokenService = new AppleTokenService()) {
     // Initialize Google OAuth2 client
     // GOOGLE_CLIENT_ID should be set in environment variables
     const googleClientId = process.env.GOOGLE_CLIENT_ID;
@@ -273,6 +276,72 @@ export class SocialAuthService {
     // No existing user - create a new account
     const newUser = await this.createSocialUser(profile);
     return this.generateAuthResult(newUser, true);
+  }
+
+  /** Providers this server has been given credentials for. */
+  getAvailableProviders(): SocialProvider[] {
+    const providers: SocialProvider[] = [];
+    if (process.env.GOOGLE_CLIENT_ID) providers.push('google');
+    if (process.env.APPLE_BUNDLE_ID) providers.push('apple');
+    return providers;
+  }
+
+  async getLinkedProviders(userId: string): Promise<string[]> {
+    const result = await this.db.query(
+      'SELECT DISTINCT provider FROM user_social_accounts WHERE user_id = $1 ORDER BY provider',
+      [userId]
+    );
+    return result.rows.map((row: { provider: string }) => row.provider);
+  }
+
+  /**
+   * Link a verified social sign-in to the signed-in account.
+   */
+  async linkToUser(
+    userId: string,
+    profile: SocialProfile,
+    authorizationCode?: string
+  ): Promise<void> {
+    await this.linkSocialAccount(userId, profile.provider, profile.providerId);
+    // The insert does nothing when the pair exists, so check whose it is.
+    const owner = await this.findSocialAccount(profile.provider, profile.providerId);
+    if (owner?.userId !== userId) {
+      throw clientStatusError(409, 'That sign-in already belongs to another SoundCheck account');
+    }
+    await this.rememberAppleToken(profile, authorizationCode);
+  }
+
+  /** Remove a social sign-in, and tell Apple when it is theirs. */
+  async unlink(userId: string, provider: SocialProvider): Promise<void> {
+    const result = await this.db.query(
+      `DELETE FROM user_social_accounts WHERE user_id = $1 AND provider = $2
+       RETURNING provider_refresh_token`,
+      [userId, provider]
+    );
+    for (const row of result.rows) {
+      if (row.provider_refresh_token) await this.appleTokens.revoke(row.provider_refresh_token);
+    }
+  }
+
+  /**
+   * Keep Apple's refresh token, which is what a later revocation needs. Best
+   * effort: signing in does not depend on it.
+   */
+  async rememberAppleToken(profile: SocialProfile, authorizationCode?: string): Promise<void> {
+    if (profile.provider !== 'apple' || !authorizationCode) return;
+    try {
+      const refreshToken = await this.appleTokens.exchangeCode(authorizationCode);
+      if (!refreshToken) return;
+      await this.db.query(
+        `UPDATE user_social_accounts SET provider_refresh_token = $1
+         WHERE provider = 'apple' AND provider_id = $2`,
+        [refreshToken, profile.providerId]
+      );
+    } catch (error) {
+      logger.error('Could not store the Apple refresh token', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   /**

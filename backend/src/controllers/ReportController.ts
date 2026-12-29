@@ -103,9 +103,9 @@ export class ReportController {
     }
 
     const { itemId } = routeParams(req);
-    const { action } = req.body;
+    const { action, notes } = req.body;
 
-    const item = await this.moderationService.reviewItem(itemId, adminId, action);
+    const item = await this.moderationService.reviewItem(itemId, adminId, action, notes);
 
     const response: ApiResponse = {
       success: true,

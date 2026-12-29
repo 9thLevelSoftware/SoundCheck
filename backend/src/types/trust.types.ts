@@ -37,9 +37,11 @@ export interface ModerationItem {
   reviewedBy?: string;
   reviewedAt?: string;
   actionTaken?: string;
+  notes?: string;
   createdAt: string;
   // Filled in for the pending queue, so an item can be judged without a lookup
   authorId?: string;
+  authorUsername?: string;
   contentText?: string;
   imageUrls?: string[];
   reportCount?: number;

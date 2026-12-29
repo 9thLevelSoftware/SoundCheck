@@ -78,7 +78,7 @@ export class EventSyncOrchestrator {
 
       if (regions.length === 0) {
         logger.warn(
-          '[EventSyncOrchestrator] No active sync regions found. Configure sync_regions to enable event sync.'
+          '[EventSyncOrchestrator] No active sync regions yet. One is added when someone looks for shows nearby.'
         );
         await this.syncLog.completeSync(logEntry.id, counters, 'completed');
         return {
@@ -281,8 +281,8 @@ export class EventSyncOrchestrator {
       `INSERT INTO events (
         venue_id, event_date, event_name, start_time,
         ticket_url, ticket_price_min, ticket_price_max,
-        source, external_id, is_verified, status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'ticketmaster', $8, true, $9)
+        source, external_id, is_verified, status, is_cancelled
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'ticketmaster', $8, true, $9, $10)
       ON CONFLICT (source, external_id) WHERE external_id IS NOT NULL
       DO UPDATE SET
         venue_id = EXCLUDED.venue_id,
@@ -310,6 +310,7 @@ export class EventSyncOrchestrator {
         event.priceMax,
         event.externalId,
         event.status,
+        event.status === 'cancelled',
       ]
     );
 

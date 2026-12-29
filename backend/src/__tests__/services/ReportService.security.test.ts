@@ -5,6 +5,10 @@ jest.mock('../../jobs/moderationQueue', () => ({
   moderationQueue: null,
 }));
 
+jest.mock('../../services/NotificationService', () => ({
+  NotificationService: jest.fn(),
+}));
+
 jest.mock('../../utils/logger', () => ({
   logInfo: jest.fn(),
 }));

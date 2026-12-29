@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { newPasswordSchema } from '../utils/validationSchemas';
 import { validate } from '../middleware/validate';
 import { createPerUserRateLimit } from '../middleware/perUserRateLimit';
 import passwordResetController from '../controllers/PasswordResetController';
@@ -23,13 +24,7 @@ const forgotPasswordSchema = z.object({
 const resetPasswordSchema = z.object({
   body: z.object({
     token: z.string().min(64, 'Invalid reset token').max(128, 'Invalid reset token'),
-    newPassword: z
-      .string()
-      .min(8, 'Password must be at least 8 characters')
-      .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
-      .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
-      .regex(/\d/, 'Password must contain at least one number')
-      .regex(/[@$!%*?&]/, 'Password must contain at least one special character (@$!%*?&)'),
+    newPassword: newPasswordSchema,
   }),
 });
 

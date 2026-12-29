@@ -44,6 +44,9 @@ export interface SyncRegion {
   radius_miles: number;
 }
 
+/** Keeps seven runs a day inside Ticketmaster's 5,000 daily calls. */
+const MAX_REGIONS_PER_SYNC = 60;
+
 export class SyncLogService {
   private db = Database.getInstance();
 
@@ -124,7 +127,8 @@ export class SyncLogService {
   }
 
   /**
-   * Load active sync regions from the database
+   * Load active sync regions: those added by hand, then the ones people have
+   * looked for shows in most recently.
    */
   async loadSyncRegions(regionId?: string): Promise<SyncRegion[]> {
     if (regionId) {
@@ -140,7 +144,14 @@ export class SyncLogService {
     const result = await this.db.query(
       `SELECT id, label, latitude, longitude, radius_miles
        FROM sync_regions
-       WHERE is_active = true
+       WHERE id IN (
+         SELECT id FROM sync_regions
+         WHERE is_active = true
+           AND (last_requested_at IS NULL
+                OR last_requested_at > CURRENT_TIMESTAMP - INTERVAL '30 days')
+         ORDER BY last_requested_at DESC NULLS FIRST
+         LIMIT ${MAX_REGIONS_PER_SYNC}
+       )
        ORDER BY last_synced_at ASC NULLS FIRST`
     );
     return result.rows;

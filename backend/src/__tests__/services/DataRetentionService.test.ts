@@ -139,6 +139,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -189,6 +190,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -238,6 +240,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -280,6 +283,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -322,6 +326,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -364,6 +369,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -406,6 +412,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -455,6 +462,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -497,6 +505,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -680,6 +689,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -754,6 +764,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -928,6 +939,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -980,6 +992,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events
@@ -1017,6 +1030,7 @@ describe('DataRetentionService', () => {
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 feed_read_cursors
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 user_blocks
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 password_reset_tokens
+        .mockResolvedValueOnce({ rowCount: 0 }) // email_change_requests
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 reports
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 verification_claims
         .mockResolvedValueOnce({ rowCount: 0 }) // B-DB-9 processed_webhook_events

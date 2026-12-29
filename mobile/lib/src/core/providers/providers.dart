@@ -854,30 +854,26 @@ class AuthState extends _$AuthState {
     }
   }
 
+  /// Reload the signed-in user in the background.
+  ///
+  /// The state keeps the current user meanwhile, and if it fails: a loading or
+  /// error state makes the router leave the screen that asked for the refresh.
   Future<void> refreshUser() async {
     final generation = _sessionGeneration;
     final initiatingUser = _activeSessionUser ?? state.value;
     if (initiatingUser == null) return;
-    state = const AsyncValue.loading();
-    try {
-      final authRepository = ref.read(authRepositoryProvider);
-      final result = await authRepository.getMe();
-      final user = result.fold<User>(
-        (failure) => throw Exception(failure.message),
-        (user) => user,
-      );
-      if (!_isCurrentSession(generation) ||
-          _activeSessionUser?.id != initiatingUser.id) {
-        return;
-      }
-      _activeSessionUser = user;
-      state = AsyncValue.data(user);
-    } catch (error, stackTrace) {
-      if (_isCurrentSession(generation) &&
-          _activeSessionUser?.id == initiatingUser.id) {
-        state = AsyncValue.error(error, stackTrace);
-      }
+    final result = await ref.read(authRepositoryProvider).getMe();
+    if (!_isCurrentSession(generation) ||
+        _activeSessionUser?.id != initiatingUser.id) {
+      return;
     }
+    result.fold(
+      (failure) => LogService.e('Could not refresh the user', failure),
+      (user) {
+        _activeSessionUser = user;
+        state = AsyncValue.data(user);
+      },
+    );
   }
 
   Future<void> retryAuthenticatedSessionBootstrap() async {

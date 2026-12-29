@@ -12,6 +12,7 @@ import '../../checkins/presentation/providers/checkin_providers.dart';
 import '../../feed/presentation/providers/feed_providers.dart';
 import '../../reporting/presentation/widgets/report_bottom_sheet.dart';
 import 'follow_button.dart';
+import 'follow_list_screen.dart';
 import 'profile_screen.dart';
 import 'providers/block_providers.dart';
 
@@ -172,8 +173,9 @@ class UserProfileScreen extends ConsumerWidget {
 
                     // Stats Row
                     _StatsRow(user: user),
-
-                    const SizedBox(height: AppTheme.spacing24),
+                    const SizedBox(height: AppTheme.spacing8),
+                    FollowCounts(user: user),
+                    const SizedBox(height: AppTheme.spacing16),
 
                     if (!isOwnProfile && blockStatusAsync.value == false) ...[
                       FollowButton(userId: userId),

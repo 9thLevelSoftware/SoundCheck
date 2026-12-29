@@ -162,10 +162,19 @@ class AuthRepository {
   /// Get current user from API
   Future<Either<Failure, User>> getMe() async {
     try {
+      final session = await _authSessionStore.readSession();
       final response = await _dioClient.get('${ApiConfig.auth}/me');
       // Extract data from API wrapper: {success, data, message}
       final data = response.data['data'] as Map<String, dynamic>;
-      return Right(User.fromJson(data));
+      final user = User.fromJson(data);
+      if (session != null) {
+        // The next launch starts from this copy.
+        await _authSessionStore.updateUserJson(
+          jsonEncode(user.toJson()),
+          expectedRevision: session.revision,
+        );
+      }
+      return Right(user);
     } catch (e) {
       return Left(_mapErrorToFailure(e));
     }

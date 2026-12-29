@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../core/api/dio_client.dart';
+import '../../../core/providers/providers.dart';
 import '../domain/user.dart';
 
 /// Result of social authentication
@@ -33,11 +36,15 @@ class SocialAuthResult {
 class AppleSocialCredential {
   const AppleSocialCredential({
     required this.identityToken,
+    this.authorizationCode,
     this.givenName,
     this.familyName,
   });
 
   final String identityToken;
+
+  /// Lets the server revoke the sign-in when the account is deleted.
+  final String? authorizationCode;
   final String? givenName;
   final String? familyName;
 }
@@ -54,6 +61,10 @@ abstract interface class SocialAuthPlatform {
 /// google-services.json instead.
 const googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
 const _googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+
+/// Google's iOS SDK aborts the app without a client ID.
+final supportsGoogleSignIn = !Platform.isIOS || googleIosClientId.isNotEmpty;
+final supportsAppleSignIn = Platform.isIOS || Platform.isMacOS;
 
 class DefaultSocialAuthPlatform implements SocialAuthPlatform {
   final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
@@ -113,6 +124,7 @@ class DefaultSocialAuthPlatform implements SocialAuthPlatform {
     }
     return AppleSocialCredential(
       identityToken: identityToken,
+      authorizationCode: credential.authorizationCode,
       givenName: credential.givenName,
       familyName: credential.familyName,
     );
@@ -174,6 +186,30 @@ class SocialAuthService {
     return SocialAuthResult.fromJson(data);
   }
 
+  /// Link Google to the signed-in account. Returns false if cancelled.
+  Future<bool> linkGoogle() async {
+    final idToken = await _platform.signInWithGoogle();
+    if (idToken == null) return false;
+    await _dioClient.post(
+      '/account/social/google',
+      data: {'idToken': idToken, 'state': await _fetchOAuthState()},
+    );
+    return true;
+  }
+
+  /// Link Apple to the signed-in account.
+  Future<void> linkApple() async {
+    final credential = await _platform.signInWithApple();
+    await _dioClient.post(
+      '/account/social/apple',
+      data: {
+        'identityToken': credential.identityToken,
+        'authorizationCode': ?credential.authorizationCode,
+        'state': await _fetchOAuthState(),
+      },
+    );
+  }
+
   /// Sign out from Google.
   Future<void> signOutGoogle() async {
     await _platform.signOutGoogle();
@@ -195,6 +231,7 @@ class SocialAuthService {
 
     final requestData = <String, dynamic>{
       'identityToken': credential.identityToken,
+      'authorizationCode': ?credential.authorizationCode,
     };
 
     if (credential.givenName != null || credential.familyName != null) {
@@ -216,3 +253,14 @@ class SocialAuthService {
     return SocialAuthResult.fromJson(data);
   }
 }
+
+/// Sign-ins the server can verify. It may not be set up for all of them.
+final socialProvidersProvider = FutureProvider.autoDispose<Set<String>>((
+  ref,
+) async {
+  final response = await ref
+      .watch(dioClientProvider)
+      .get('/auth/social/providers');
+  final data = response.data['data'] as Map<String, dynamic>;
+  return {...(data['providers'] as List).cast<String>()};
+}, retry: (_, _) => null);

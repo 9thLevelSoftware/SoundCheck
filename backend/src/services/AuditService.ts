@@ -212,6 +212,18 @@ export class AuditService {
   }
 
   /**
+   * Convenience method for logging a change to how someone signs in
+   */
+  logCredentialChange(userId: string, change: string, req?: Request): void {
+    this.log(userId, 'PERMISSION_CHANGE', 'users', userId, { action: change }, req).catch((err) =>
+      logger.error('[AuditService] Log failed', {
+        error: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      })
+    );
+  }
+
+  /**
    * Convenience method for logging social auth linkage
    */
   logSocialAuthLinked(userId: string, provider: string, req?: Request): void {

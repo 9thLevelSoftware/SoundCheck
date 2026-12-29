@@ -16,6 +16,9 @@ import '../../features/discover/presentation/discover_screen.dart';
 import '../../features/checkins/presentation/checkin_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/profile/presentation/edit_profile_screen.dart';
+import '../../features/admin/presentation/admin_screen.dart';
+import '../../features/profile/presentation/account_security_screen.dart';
+import '../../features/profile/presentation/follow_list_screen.dart';
 import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/profile/presentation/user_profile_screen.dart';
 import '../../features/profile/presentation/blocked_users_screen.dart';
@@ -363,6 +366,26 @@ GoRouter goRouter(Ref ref) {
                     },
                     routes: [
                       GoRoute(
+                        path: 'security',
+                        name: 'account-security',
+                        builder: (_, _) => const AccountSecurityScreen(),
+                        routes: [
+                          GoRoute(
+                            path: 'email',
+                            builder: (_, _) => const ChangeEmailScreen(),
+                          ),
+                          GoRoute(
+                            path: 'password',
+                            builder: (_, _) => const ChangePasswordScreen(),
+                          ),
+                        ],
+                      ),
+                      GoRoute(
+                        path: 'admin',
+                        name: 'admin',
+                        builder: (_, _) => const AdminScreen(),
+                      ),
+                      GoRoute(
                         path: 'blocked-users',
                         name: 'blocked-users',
                         pageBuilder: (context, state) {
@@ -642,6 +665,15 @@ GoRouter goRouter(Ref ref) {
                 },
           );
         },
+      ),
+
+      GoRoute(
+        path: '/users/:id/:list(followers|following)',
+        name: 'follow-list',
+        builder: (_, state) => FollowListScreen(
+          userId: state.pathParameters['id']!,
+          list: FollowList.values.byName(state.pathParameters['list']!),
+        ),
       ),
 
       // Claim Submission Route

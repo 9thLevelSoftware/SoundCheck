@@ -153,7 +153,10 @@ class BlockedUsersScreen extends ConsumerWidget {
 
     if (shouldUnblock == true && context.mounted) {
       try {
-        await ref.read(blockRepositoryProvider).unblockUser(userId);
+        final result = await ref
+            .read(blockRepositoryProvider)
+            .unblockUser(userId);
+        result.fold((failure) => throw failure, (_) {});
         ref.invalidate(blockedUsersProvider);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -164,7 +167,7 @@ class BlockedUsersScreen extends ConsumerWidget {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Failed to unblock $username: $e'),
+              content: Text('Could not unblock $username. Try again.'),
               backgroundColor: AppTheme.error,
             ),
           );

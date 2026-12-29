@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +19,7 @@ import '../domain/concert_cred.dart';
 import '../../auth/domain/user.dart';
 import '../../subscription/presentation/subscription_providers.dart';
 import '../../subscription/presentation/widgets/pro_badge.dart';
+import 'follow_list_screen.dart';
 import 'providers/profile_providers.dart';
 
 /// Profile Screen - Concert resume / concert cred
@@ -31,6 +34,17 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _showMore = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The signed-in user comes from storage, with counts from the last visit.
+    unawaited(
+      Future.microtask(
+        () => ref.read(authStateProvider.notifier).refreshUser(),
+      ),
+    );
+  }
 
   /// January is for looking back at the year that just ended.
   static int get _wrappedYear {
@@ -485,6 +499,7 @@ class _ProfileHeader extends ConsumerWidget {
                         ),
                       ),
                     const SizedBox(height: 8),
+                    FollowCounts(user: user as User),
                     // Member since
                     Row(
                       children: [

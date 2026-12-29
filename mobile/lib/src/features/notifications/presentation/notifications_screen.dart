@@ -266,6 +266,10 @@ class NotificationsScreen extends ConsumerWidget {
         }
         break;
 
+      case 'moderation_warning':
+      case 'content_removed':
+        break;
+
       default:
         // For unknown types, log and do nothing
         LogService.w('Unknown notification type: ${notification.type}');
@@ -346,6 +350,11 @@ class _NotificationItem extends StatelessWidget {
     );
   }
 
+  /// These have no page to open, so the whole message is shown here.
+  bool get _isModerationNotice =>
+      notification.type == 'moderation_warning' ||
+      notification.type == 'content_removed';
+
   Widget _buildNotificationIcon() {
     IconData icon;
     Color color;
@@ -374,6 +383,11 @@ class _NotificationItem extends StatelessWidget {
       case 'new_follower':
         icon = Icons.person_add_outlined;
         color = AppTheme.voltLime;
+        break;
+      case 'moderation_warning':
+      case 'content_removed':
+        icon = Icons.shield_outlined;
+        color = AppTheme.warning;
         break;
       default:
         icon = Icons.notifications_outlined;
@@ -448,8 +462,8 @@ class _NotificationItem extends StatelessWidget {
           Text(
             subtitle,
             style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            maxLines: _isModerationNotice ? null : 1,
+            overflow: _isModerationNotice ? null : TextOverflow.ellipsis,
           ),
         ],
       ],

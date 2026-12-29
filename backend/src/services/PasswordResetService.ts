@@ -9,7 +9,6 @@ import { clientStatusError } from '../utils/errors';
 /**
  * PasswordResetService handles the full forgot-password lifecycle:
  * - Token generation with SHA-256 hash storage
- * - Social auth user detection
  * - Token verification and password update
  * - Old token invalidation
  * - Refresh token revocation after reset
@@ -29,7 +28,7 @@ export class PasswordResetService {
    * Request a password reset for the given email.
    *
    * Returns a generic message regardless of whether the email exists to prevent
-   * email enumeration attacks. Social auth users receive a specific message.
+   * email enumeration attacks.
    */
   async requestReset(email: string): Promise<{ sent: boolean; message: string }> {
     const normalizedEmail = email.toLowerCase().trim();
@@ -51,22 +50,9 @@ export class PasswordResetService {
 
       const user = userResult.rows[0];
 
-      // Check if social-auth-only user (via social accounts table, not password sentinel)
-      // SEC-006/CFR-016: Return generic message for social auth users to prevent
-      // leaking whether an account uses social sign-in vs password
-      const socialResult = await this.db.query(
-        'SELECT 1 FROM user_social_accounts WHERE user_id = $1 LIMIT 1',
-        [user.id]
-      );
-      if (socialResult.rows.length > 0) {
-        logInfo('Password reset requested for social auth user', { userId: user.id });
-        // Return the same generic message as for non-existent users to prevent
-        // disclosing that this email uses social auth (E2E-073/E2E-074/CFR-016)
-        return {
-          sent: false,
-          message: genericMessage,
-        };
-      }
+      // Accounts with a linked Google or Apple sign-in can reset too. The link
+      // goes to the account's own address, and it is how someone who joined
+      // through Google or Apple gets a password.
 
       // Revoke all existing reset tokens for this user
       await this.db.query(

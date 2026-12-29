@@ -283,15 +283,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 ),
                 const SizedBox(height: AppTheme.spacing16),
 
-                // Sign-in address. Changing it needs an ownership check that
-                // the API does not have, so it is shown, not edited.
+                // Sign-in address, changed on its own screen because the new one
+                // has to be confirmed. Keyed so that it shows the change.
                 TextFormField(
+                  key: ValueKey(user?.email),
                   initialValue: user?.email ?? '',
-                  enabled: false,
+                  readOnly: true,
+                  onTap: () => context.push('/profile/settings/security/email'),
                   decoration: const InputDecoration(
                     labelText: 'Email',
-                    helperText:
-                        'To change it, write to support@getsoundcheck.app',
+                    helperText: 'Tap to change it',
                     prefixIcon: Icon(Icons.email),
                     border: OutlineInputBorder(),
                   ),

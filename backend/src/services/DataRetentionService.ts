@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { BadRequestError, NotFoundError } from '../utils/errors';
 import logger from '../utils/logger';
 import { r2Service } from './R2Service';
+import { AppleTokenService } from './AppleTokenService';
 
 /**
  * Deletion request status types
@@ -52,6 +53,8 @@ export interface DeletionExecutionResult {
  */
 export class DataRetentionService {
   private db = Database.getInstance();
+
+  constructor(private appleTokens: AppleTokenService = new AppleTokenService()) {}
 
   /**
    * Default grace period in days before deletion is executed
@@ -149,6 +152,7 @@ export class DataRetentionService {
     let revokedTokens: number;
     let anonymizedCheckinPhotos: number;
     let photoUrls: string[];
+    let appleTokens: string[];
 
     try {
       await client.query('BEGIN');
@@ -190,7 +194,13 @@ export class DataRetentionService {
       await client.query('DELETE FROM checkin_comments WHERE user_id = $1', [userId]);
 
       // 3e. DB-010: Delete user's social account links
-      await client.query('DELETE FROM user_social_accounts WHERE user_id = $1', [userId]);
+      const socialRows = await client.query(
+        'DELETE FROM user_social_accounts WHERE user_id = $1 RETURNING provider_refresh_token',
+        [userId]
+      );
+      appleTokens = (socialRows?.rows ?? [])
+        .map((row: { provider_refresh_token: string | null }) => row.provider_refresh_token)
+        .filter((token: string | null): token is string => Boolean(token));
 
       // 3f. DB-010: Delete user consents
       await client.query('DELETE FROM user_consents WHERE user_id = $1', [userId]);
@@ -204,6 +214,7 @@ export class DataRetentionService {
         userId,
       ]);
       await client.query('DELETE FROM password_reset_tokens WHERE user_id = $1', [userId]);
+      await client.query('DELETE FROM email_change_requests WHERE user_id = $1', [userId]);
       await client.query('DELETE FROM reports WHERE reporter_id = $1 OR target_user_id = $1', [
         userId,
       ]);
@@ -274,6 +285,11 @@ export class DataRetentionService {
 
       // Only after the commit, so a rollback cannot leave rows without photos
       for (const url of photoUrls) await r2Service.deleteByUrl(url);
+      for (const token of appleTokens) {
+        if (!(await this.appleTokens.revoke(token))) {
+          logger.error('Apple sign-in was not revoked for a deleted account', { userId });
+        }
+      }
 
       return {
         success: true,

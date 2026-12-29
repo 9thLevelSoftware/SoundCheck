@@ -1,5 +1,3 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -127,6 +125,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   /// Converts social auth exceptions to user-friendly error messages.
   String _getSocialAuthErrorMessage(dynamic error) {
+    if (error is ConflictFailure) return error.message;
     final errorString = error.toString().toLowerCase();
     if (errorString.contains('canceled') || errorString.contains('cancelled')) {
       return 'Sign-in was cancelled';
@@ -235,6 +234,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final providers = ref.watch(socialProvidersProvider);
+    // Without an answer, offer both: hiding them could lock someone out.
+    final available =
+        providers.value ??
+        (providers.hasError ? const {'google', 'apple'} : const <String>{});
+    final showApple =
+        available.contains('apple') &&
+        (widget.supportsAppleSignIn ?? supportsAppleSignIn);
+    final showGoogle = available.contains('google') && supportsGoogleSignIn;
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       resizeToAvoidBottomInset: true,
@@ -384,16 +393,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            // Apple Sign-In only available on iOS/macOS
-                            if (widget.supportsAppleSignIn ??
-                                (Platform.isIOS || Platform.isMacOS)) ...[
+                            if (showApple) ...[
                               _SocialLoginButton(
                                 icon: Icons.apple,
                                 onTap: _isLoading ? null : _handleAppleSignIn,
                               ),
-                              const SizedBox(width: 24),
+                              if (showGoogle) const SizedBox(width: 24),
                             ],
-                            if (!Platform.isIOS || googleIosClientId.isNotEmpty)
+                            if (showGoogle)
                               _SocialLoginButton(
                                 icon: Icons.g_mobiledata, // Google icon
                                 onTap: _isLoading ? null : _handleGoogleSignIn,

@@ -465,6 +465,28 @@ void main() {
       },
     );
 
+    test('a refresh never leaves the signed-in state', () async {
+      final harness = await _AuthHarness.create();
+      addTearDown(harness.dispose);
+      harness.repository.loginResponses.add(_authResponse(_userA));
+      await harness.notifier.login('a@example.com', 'Password1!');
+      final states = <AsyncValue<User?>>[];
+      harness.container.listen(authStateProvider, (_, next) {
+        states.add(next);
+      });
+
+      // The router opens the splash screen on a loading state, and then the feed.
+      harness.repository.meResponses.add(_userA.copyWith(firstName: 'New'));
+      await harness.notifier.refreshUser();
+      expect(states.map((state) => state.isLoading), [false]);
+      expect(states.single.value?.firstName, 'New');
+
+      harness.repository.meFailure = const NetworkFailure('offline');
+      await harness.notifier.refreshUser();
+      expect(states, hasLength(1));
+      expect(harness.container.read(authStateProvider).hasError, isFalse);
+    });
+
     test('ordinary profile refresh does not bootstrap again', () async {
       final harness = await _AuthHarness.create();
       addTearDown(harness.dispose);
@@ -680,6 +702,7 @@ class _FakeAuthRepository extends AuthRepository {
   final loginResponses = <AuthResponse>[];
   final registerResponses = <String>[];
   final meResponses = <User>[];
+  Failure? meFailure;
   int logoutCalls = 0;
 
   @override
@@ -705,6 +728,7 @@ class _FakeAuthRepository extends AuthRepository {
 
   @override
   Future<Either<Failure, User>> getMe() async {
+    if (meFailure case final failure?) return Left(failure);
     return Right(meResponses.removeAt(0));
   }
 
