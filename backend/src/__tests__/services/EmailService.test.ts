@@ -194,6 +194,21 @@ describe('EmailService', () => {
       expect(callArgs.html).not.toContain('soundcheck://reset-password');
     });
 
+    it('falls back to the public website when no base URL is configured', async () => {
+      mockResendSend.mockResolvedValueOnce({ data: { id: 'email-123' } });
+      delete process.env.PASSWORD_RESET_BASE_URL;
+      delete process.env.WEB_BASE_URL;
+      delete process.env.BASE_URL;
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { EmailService } = require('../../services/EmailService');
+
+      await new EmailService().sendPasswordResetEmail('user@example.com', 'token-1');
+
+      expect(mockResendSend.mock.calls[0][0].html).toContain(
+        'https://getsoundcheck.app/reset-password?token=token-1'
+      );
+    });
+
     it('should log success when email is sent', async () => {
       mockResendSend.mockResolvedValueOnce({ data: { id: 'email-123' } });
 
