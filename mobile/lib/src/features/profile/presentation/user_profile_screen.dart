@@ -1,17 +1,23 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/providers.dart';
 import '../../../shared/widgets/brand_widgets.dart';
 import '../../../shared/widgets/error_state_widget.dart';
 import '../../auth/domain/user.dart';
+import '../../checkins/presentation/providers/checkin_providers.dart';
+import '../../feed/presentation/providers/feed_providers.dart';
+import '../../reporting/presentation/widgets/report_bottom_sheet.dart';
+import 'follow_button.dart';
+import 'profile_screen.dart';
 import 'providers/block_providers.dart';
 
 /// User profile screen for viewing another user's profile.
 /// Routed at /users/:id -- separate from /profile (own profile).
-/// Shows user data, stats, and block/unblock button.
+/// Shows user data, stats, recent check-ins, and follow, report and block.
 class UserProfileScreen extends ConsumerWidget {
   final String userId;
 
@@ -36,9 +42,25 @@ class UserProfileScreen extends ConsumerWidget {
                 onSelected: (value) {
                   if (value == 'block') {
                     _showBlockDialog(context, ref, isBlocked, null);
+                  } else {
+                    showReportBottomSheet(
+                      context,
+                      contentType: 'user',
+                      contentId: userId,
+                    );
                   }
                 },
                 itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'report',
+                    child: Row(
+                      children: [
+                        Icon(Icons.flag_outlined, size: 20),
+                        SizedBox(width: AppTheme.spacing8),
+                        Text('Report'),
+                      ],
+                    ),
+                  ),
                   PopupMenuItem(
                     value: 'block',
                     child: Row(
@@ -89,6 +111,8 @@ class UserProfileScreen extends ConsumerWidget {
               onRefresh: () async {
                 ref.invalidate(userPublicProfileProvider(userId));
                 ref.invalidate(blockStatusProvider(userId));
+                ref.invalidate(followStatusProvider(userId));
+                ref.invalidate(userCheckInsProvider(userId));
               },
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -151,6 +175,11 @@ class UserProfileScreen extends ConsumerWidget {
 
                     const SizedBox(height: AppTheme.spacing24),
 
+                    if (!isOwnProfile && blockStatusAsync.value == false) ...[
+                      FollowButton(userId: userId),
+                      const SizedBox(height: AppTheme.spacing12),
+                    ],
+
                     // Block/Unblock Button (only for other users)
                     if (!isOwnProfile)
                       blockStatusAsync.when(
@@ -199,6 +228,8 @@ class UserProfileScreen extends ConsumerWidget {
                         ),
                         error: (_, _) => const SizedBox.shrink(),
                       ),
+                    const SizedBox(height: AppTheme.spacing24),
+                    _RecentCheckIns(userId: userId),
                   ],
                 ),
               ),
@@ -257,15 +288,19 @@ class UserProfileScreen extends ConsumerWidget {
     if (confirmed == true && context.mounted) {
       try {
         final repo = ref.read(blockRepositoryProvider);
-        if (isCurrentlyBlocked) {
-          await repo.unblockUser(userId);
-        } else {
-          await repo.blockUser(userId);
-        }
+        final result = isCurrentlyBlocked
+            ? await repo.unblockUser(userId)
+            : await repo.blockUser(userId);
+        result.fold((failure) => throw Exception(failure.message), (_) {});
         // Refresh block status to toggle button immediately
         ref.invalidate(blockStatusProvider(userId));
         // Refresh blocked users list if it was previously fetched
         ref.invalidate(blockedUsersProvider);
+        // Their check-ins and the follow go, or come back
+        ref.invalidate(followStatusProvider(userId));
+        ref.invalidate(userCheckInsProvider(userId));
+        ref.invalidate(globalFeedProvider);
+        ref.invalidate(friendsFeedProvider);
 
         if (context.mounted) {
           final action = isCurrentlyBlocked ? 'unblocked' : 'blocked';
@@ -273,12 +308,12 @@ class UserProfileScreen extends ConsumerWidget {
             SnackBar(content: Text('${username ?? 'User'} has been $action')),
           );
         }
-      } catch (e) {
+      } catch (_) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Failed to ${isCurrentlyBlocked ? 'unblock' : 'block'} user: $e',
+                'Could not ${isCurrentlyBlocked ? 'unblock' : 'block'} this user. Try again.',
               ),
               backgroundColor: AppTheme.error,
             ),
@@ -286,6 +321,40 @@ class UserProfileScreen extends ConsumerWidget {
         }
       }
     }
+  }
+}
+
+/// The user's latest check-ins, newest first.
+class _RecentCheckIns extends ConsumerWidget {
+  const _RecentCheckIns({required this.userId});
+
+  final String userId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final checkIns = ref.watch(userCheckInsProvider(userId));
+    return checkIns.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => TextButton(
+        onPressed: () => ref.invalidate(userCheckInsProvider(userId)),
+        child: const Text('Could not load check-ins. Tap to try again.'),
+      ),
+      data: (items) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            items.isEmpty ? 'No check-ins yet' : 'Recent check-ins',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: AppTheme.spacing12),
+          for (final checkIn in items.take(10))
+            ProfileCheckinCard(
+              checkin: checkIn,
+              onTap: () => context.push('/checkins/${checkIn.id}'),
+            ),
+        ],
+      ),
+    );
   }
 }
 

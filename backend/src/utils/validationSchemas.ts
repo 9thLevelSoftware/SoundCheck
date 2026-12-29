@@ -56,6 +56,15 @@ export function parseBoundedInt(
  * User Validation Schemas
  */
 
+const usernameSchema = z
+  .string()
+  .min(3, 'Username must be at least 3 characters')
+  .max(30, 'Username must be no more than 30 characters')
+  .regex(
+    /^[a-zA-Z0-9_.-]+$/,
+    'Username can only contain letters, numbers, dots, hyphens, and underscores'
+  );
+
 export const createUserSchema = z.object({
   body: z.object({
     email: z.string().email('Invalid email address'),
@@ -66,14 +75,7 @@ export const createUserSchema = z.object({
       .regex(/(?=.*[A-Z])/, 'Password must contain at least one uppercase letter')
       .regex(/(?=.*\d)/, 'Password must contain at least one number')
       .regex(/(?=.*[@$!%*?&])/, 'Password must contain at least one special character (@$!%*?&)'),
-    username: z
-      .string()
-      .min(3, 'Username must be at least 3 characters')
-      .max(30, 'Username must be no more than 30 characters')
-      .regex(
-        /^[a-zA-Z0-9_.-]+$/,
-        'Username can only contain letters, numbers, dots, hyphens, and underscores'
-      ),
+    username: usernameSchema,
     firstName: z.string().optional(),
     lastName: z.string().optional(),
   }),
@@ -93,6 +95,7 @@ export const updateProfileSchema = z.object({
   // keys by default, which is safe for us because the controllers only read
   // the specific columns they update.
   body: z.object({
+    username: usernameSchema.optional(),
     firstName: z.string().optional(),
     lastName: z.string().optional(),
     bio: z.string().max(500, 'Bio must be less than 500 characters').optional(),

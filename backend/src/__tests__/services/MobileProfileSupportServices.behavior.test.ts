@@ -14,6 +14,7 @@ jest.mock('../../config/database', () => ({
 jest.mock('../../utils/cache', () => ({
   cache: { del: jest.fn() },
   CacheKeys: {
+    concertCred: (id: string) => `stats:concert-cred:${id}`,
     bandAggregate: (bandId: string) => `band:${bandId}:aggregate`,
     venueAggregate: (venueId: string) => `venue:${venueId}:aggregate`,
   },

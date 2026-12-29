@@ -128,6 +128,13 @@ export class CheckinRatingService {
         }
       }
 
+      // Fire-and-forget: the profile's top bands and venues come from these ratings
+      cache.del(CacheKeys.concertCred(userId)).catch((err) =>
+        logger.debug('Warning: concert cred cache invalidation failed', {
+          error: err instanceof Error ? err.message : String(err),
+        })
+      );
+
       // Fire-and-forget: invalidate venue aggregate cache if venue was rated
       if (ratings.venueRating !== undefined) {
         const checkinForVenue = await this.db.query('SELECT venue_id FROM checkins WHERE id = $1', [

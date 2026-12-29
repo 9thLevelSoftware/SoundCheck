@@ -136,7 +136,7 @@ describe('ModerationService', () => {
     });
     expect(db.query).toHaveBeenNthCalledWith(
       1,
-      expect.stringContaining("WHERE status = 'pending_review'"),
+      expect.stringContaining("WHERE mi.status = 'pending_review'"),
       [2, 4]
     );
   });
@@ -220,16 +220,22 @@ describe('ModerationService', () => {
       ],
     });
 
+    jest.spyOn(service as any, 'invalidateFeedCachesForContent').mockResolvedValue(undefined);
     await service.reviewItem('moderation-1', 'admin-1', 'removed');
 
-    expect(db.query).toHaveBeenNthCalledWith(
-      2,
-      expect.stringContaining("UPDATE reports SET status = 'actioned'"),
-      ['comment', 'comment-1']
+    expect(db.query).toHaveBeenCalledWith(
+      expect.stringContaining('UPDATE checkin_comments SET is_hidden = true'),
+      ['comment-1']
     );
+    expect(db.query).toHaveBeenLastCalledWith(expect.stringContaining('UPDATE reports'), [
+      'comment',
+      'comment-1',
+      'actioned',
+      'admin-1',
+    ]);
   });
 
-  it('records a warning without changing content or reports', async () => {
+  it('records a warning without hiding the content', async () => {
     jest.spyOn(service, 'getItemById').mockResolvedValue({
       id: 'moderation-1',
       contentType: 'photo',
@@ -244,7 +250,10 @@ describe('ModerationService', () => {
 
     await service.reviewItem('moderation-1', 'admin-1', 'user_warned');
 
-    expect(db.query).toHaveBeenCalledTimes(1);
+    expect(db.query).not.toHaveBeenCalledWith(
+      expect.stringContaining('is_hidden'),
+      expect.anything()
+    );
   });
 
   it('invalidates follower, author, and event feeds for hidden check-ins', async () => {

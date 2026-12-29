@@ -13,7 +13,7 @@ import Database from '../../config/database';
 import { BlockService } from '../BlockService';
 import { User } from '../../types';
 import { mapDbUserToUser, camelToSnakeCase } from '../../utils/dbMappers';
-import { BadRequestError, NotFoundError } from '../../utils/errors';
+import { BadRequestError, ConflictError, NotFoundError } from '../../utils/errors';
 
 export interface SearchUserResult {
   id: string;
@@ -78,6 +78,7 @@ export class ProfileService {
    */
   async updateProfile(userId: string, updateData: Partial<User>): Promise<User> {
     const allowedFields = [
+      'username',
       'firstName',
       'lastName',
       'bio',
@@ -100,6 +101,16 @@ export class ProfileService {
 
     if (updates.length === 0) {
       throw new BadRequestError('No valid fields to update');
+    }
+
+    if (updateData.username) {
+      const taken = await this.db.query(
+        'SELECT 1 FROM users WHERE LOWER(username) = LOWER($1) AND id <> $2',
+        [updateData.username, userId]
+      );
+      if (taken.rows.length > 0) {
+        throw new ConflictError('That username is taken');
+      }
     }
 
     values.push(userId);

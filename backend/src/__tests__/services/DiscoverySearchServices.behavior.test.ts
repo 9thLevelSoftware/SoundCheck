@@ -19,6 +19,7 @@ jest.mock('../../config/database', () => ({
 }));
 jest.mock('../../utils/cache', () => ({
   getCacheVersion: jest.fn().mockResolvedValue(1),
+  viewerCacheScope: (userId: string) => `viewer:${userId}`,
   cache: {
     getOrSet: jest.fn(),
   },
@@ -381,7 +382,11 @@ describe('UserDiscoveryService follow suggestions', () => {
       expect.stringContaining('AND NOT EXISTS (SELECT 1 FROM user_blocks WHERE blocked_id = u.id)'),
       ['user-1', 5]
     );
-    expect(setCache).toHaveBeenCalledWith('discover:suggestions:user-1', result, CacheTTL.MEDIUM);
+    expect(setCache).toHaveBeenCalledWith(
+      'discover:suggestions:user-1:v1:5',
+      result,
+      CacheTTL.MEDIUM
+    );
   });
 
   it('propagates suggestion query failures so the HTTP boundary can report degradation', async () => {

@@ -7,6 +7,7 @@ jest.mock('../../utils/cache', () => ({
   getCache: jest.fn(),
   setCache: jest.fn(),
   getCacheVersion: jest.fn(),
+  viewerCacheScope: (userId: string) => `viewer:${userId}`,
   incrementCacheVersion: jest.fn(),
   CacheTTL: { SHORT: 60 },
 }));
@@ -67,7 +68,7 @@ describe('FeedService behavior', () => {
 
     await expect(new FeedService().getFriendsFeed(userId)).resolves.toBe(cachedPage);
 
-    expect(mockedGetCache).toHaveBeenCalledWith(`feed:friends:${userId}:v4:head`);
+    expect(mockedGetCache).toHaveBeenCalledWith(`feed:friends:${userId}:v4.4:head`);
     expect(mockDb.query).not.toHaveBeenCalled();
     expect(mockedSetCache).not.toHaveBeenCalled();
   });
@@ -143,7 +144,7 @@ describe('FeedService behavior', () => {
       }),
       hasMore: true,
     });
-    expect(mockedSetCache).toHaveBeenCalledWith(`feed:friends:${userId}:v4:head`, page, 60);
+    expect(mockedSetCache).toHaveBeenCalledWith(`feed:friends:${userId}:v4.4:head`, page, 60);
   });
 
   it('uses viewer-aware event feed pagination parameters without exposing another viewer cache', async () => {
@@ -155,7 +156,7 @@ describe('FeedService behavior', () => {
 
     const page = await new FeedService().getEventFeed(eventId, userId, cursor, 7);
 
-    expect(mockedGetCache).toHaveBeenCalledWith(`feed:event:${eventId}:v4:${userId}:${cursor}`);
+    expect(mockedGetCache).toHaveBeenCalledWith(`feed:event:${eventId}:v4:${userId}.4:${cursor}`);
     expect(mockDb.query).toHaveBeenCalledWith(expect.stringContaining('$5::uuid'), [
       eventId,
       8,
@@ -192,7 +193,7 @@ describe('FeedService behavior', () => {
         lastCheckinAt: '2026-07-26T12:00:00.000Z',
       },
     ]);
-    expect(mockedSetCache).toHaveBeenCalledWith(`feed:happening:${userId}:v4`, groups, 30);
+    expect(mockedSetCache).toHaveBeenCalledWith(`feed:happening:${userId}:v4.4`, groups, 30);
   });
 
   it('counts unseen friends and happening-now items from their independent cursors', async () => {

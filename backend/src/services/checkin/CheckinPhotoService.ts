@@ -17,6 +17,9 @@ import {
 } from '../R2Service';
 import logger from '../../utils/logger';
 import { clientStatusError } from '../../utils/errors';
+import { isImageScanConfigured } from '../ImageModerationService';
+import { moderationQueue } from '../../jobs/moderationQueue';
+import { QueueContracts } from '../../jobs/queueContracts';
 
 export interface PhotoUploadUrl {
   uploadUrl: string;
@@ -261,6 +264,7 @@ export class CheckinPhotoService {
         [checkinId, photoKeys]
       );
 
+      this.scanPhotos(checkinId, userId, newUrls);
       return combinedUrls;
     } catch (error) {
       logger.error('[CheckinPhotoService] Add photos error', {
@@ -269,6 +273,27 @@ export class CheckinPhotoService {
       });
       throw error;
     }
+  }
+
+  /**
+   * Queue new photos for the SafeSearch check, which hides explicit ones until a
+   * moderator has looked. A queue problem never fails the upload.
+   */
+  private scanPhotos(checkinId: string, userId: string, urls: string[]): void {
+    if (!moderationQueue || !isImageScanConfigured()) return;
+    moderationQueue
+      .addBulk(
+        urls.map((imageUrl) => ({
+          name: QueueContracts.imageModeration.jobs.scanImage,
+          data: { contentType: 'photo', contentId: checkinId, imageUrl, userId },
+        }))
+      )
+      .catch((err) =>
+        logger.error('Failed to queue photos for moderation', {
+          checkinId,
+          error: err instanceof Error ? err.message : String(err),
+        })
+      );
   }
 
   /**

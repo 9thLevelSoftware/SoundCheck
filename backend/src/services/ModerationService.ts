@@ -13,6 +13,7 @@ import { ModerationItem, ContentType } from '../types';
 import { mapDbRowToModerationItem } from '../utils/dbMappers';
 import { logInfo, logWarn, logError } from '../utils/logger';
 import { FeedService } from './FeedService';
+import { NotFoundError } from '../utils/errors';
 
 export class ModerationService {
   private db: Database;
@@ -56,6 +57,22 @@ export class ModerationService {
     });
 
     return item;
+  }
+
+  /**
+   * Put reported content in front of the moderators. One open item per piece of
+   * content is enough: further reports show up in its report count.
+   */
+  async queueReport(contentType: ContentType, contentId: string, reportId: string): Promise<void> {
+    await this.db.query(
+      `INSERT INTO moderation_items (content_type, content_id, source, report_id)
+       SELECT $1::content_type_enum, $2::uuid, 'user_report', $3::uuid
+       WHERE NOT EXISTS (
+         SELECT 1 FROM moderation_items
+         WHERE content_type = $1::content_type_enum AND content_id = $2::uuid
+           AND status = 'pending_review')`,
+      [contentType, contentId, reportId]
+    );
   }
 
   /**
@@ -137,9 +154,24 @@ export class ModerationService {
 
     const [itemsResult, countResult] = await Promise.all([
       this.db.query(
-        `SELECT * FROM moderation_items
-         WHERE status = 'pending_review'
-         ORDER BY created_at ASC
+        `SELECT mi.*, r.report_count, r.reasons, r.descriptions,
+                COALESCE(u.id, c.user_id, cc.user_id) AS author_id,
+                COALESCE(u.username, cc.content, c.review_text, c.comment) AS content_text,
+                c.image_urls
+         FROM moderation_items mi
+         LEFT JOIN checkins c
+           ON mi.content_type IN ('checkin', 'photo') AND c.id = mi.content_id
+         LEFT JOIN checkin_comments cc ON mi.content_type = 'comment' AND cc.id = mi.content_id
+         LEFT JOIN users u ON mi.content_type = 'user' AND u.id = mi.content_id
+         LEFT JOIN LATERAL (
+           SELECT COUNT(*)::int AS report_count,
+                  array_agg(DISTINCT reason::text) AS reasons,
+                  array_agg(description) FILTER (WHERE description IS NOT NULL) AS descriptions
+           FROM reports
+           WHERE content_type = mi.content_type AND content_id = mi.content_id
+         ) r ON true
+         WHERE mi.status = 'pending_review'
+         ORDER BY mi.created_at ASC
          LIMIT $1 OFFSET $2`,
         [limit, offset]
       ),
@@ -147,16 +179,24 @@ export class ModerationService {
     ]);
 
     return {
-      items: itemsResult.rows.map(mapDbRowToModerationItem),
+      items: itemsResult.rows.map((row: any) => ({
+        ...mapDbRowToModerationItem(row),
+        authorId: row.author_id ?? undefined,
+        contentText: row.content_text ?? undefined,
+        imageUrls: row.image_urls ?? undefined,
+        reportCount: row.report_count ?? 0,
+        reportReasons: row.reasons ?? [],
+        reportDescriptions: row.descriptions ?? [],
+      })),
       total: parseInt(countResult.rows[0].count, 10),
     };
   }
 
   /**
    * Admin reviews a moderation item.
-   * - 'approved': unhide the content, mark as reviewed
-   * - 'removed': keep hidden, update related reports to 'actioned'
-   * - 'user_warned': keep hidden, mark as reviewed
+   * - 'approved': unhide the content, dismiss its reports
+   * - 'removed': hide the content (or deactivate the account), action its reports
+   * - 'user_warned': leave the content as it is, action its reports
    */
   async reviewItem(
     itemId: string,
@@ -166,7 +206,7 @@ export class ModerationService {
     // Fetch the item first
     const existing = await this.getItemById(itemId);
     if (!existing) {
-      throw Object.assign(new Error(`Moderation item not found: ${itemId}`), { statusCode: 404 });
+      throw new NotFoundError(`Moderation item not found: ${itemId}`);
     }
 
     // Update the moderation item
@@ -183,16 +223,20 @@ export class ModerationService {
 
     // Handle the action
     if (action === 'approved') {
-      // Unhide the content
       await this.unhideContent(item.contentType, item.contentId);
     } else if (action === 'removed') {
-      // Content stays hidden; update related reports to 'actioned'
-      await this.db.query(
-        `UPDATE reports SET status = 'actioned'
-         WHERE content_type = $1 AND content_id = $2 AND status = 'pending'`,
-        [item.contentType, item.contentId]
-      );
+      if (item.contentType === 'user') {
+        await this.db.query('UPDATE users SET is_active = false WHERE id = $1', [item.contentId]);
+      } else {
+        await this.autoHideContent(item.contentType, item.contentId);
+      }
     }
+    await this.db.query(
+      `UPDATE reports
+       SET status = $3::report_status, reviewed_by = $4, reviewed_at = CURRENT_TIMESTAMP
+       WHERE content_type = $1 AND content_id = $2 AND status = 'pending'`,
+      [item.contentType, item.contentId, action === 'approved' ? 'dismissed' : 'actioned', adminId]
+    );
 
     logInfo(`Moderation item reviewed`, {
       itemId: item.id,

@@ -4,6 +4,9 @@ import { BlockService } from '../../services/BlockService';
 import { DataExportService } from '../../services/DataExportService';
 import { DataRetentionService } from '../../services/DataRetentionService';
 import { FeedService } from '../../services/FeedService';
+import { ModerationService } from '../../services/ModerationService';
+import { ProfileService } from '../../services/user/ProfileService';
+import { ReportService } from '../../services/ReportService';
 import { upcomingEventSQL } from '../../utils/eventDates';
 
 const describeIntegration = process.env.RUN_INTEGRATION_TESTS === 'true' ? describe : describe.skip;
@@ -104,6 +107,55 @@ describeIntegration('release data behaviour on PostgreSQL', () => {
     expect(await seen()).toBe(false);
     await new BlockService().unblockUser(users[1], users[0]);
     expect(await seen()).toBe(true);
+  });
+
+  it('puts a report in the moderation queue, and removing it hides the check-in', async () => {
+    const moderation = new ModerationService();
+    const reports = new ReportService();
+    const pending = async () =>
+      (await moderation.getPendingItems(1, 100)).items.filter((i) => i.contentId === checkinId);
+
+    for (const reporter of [users[1], await addUser('c')]) {
+      await reports.createReport(reporter, {
+        contentType: 'checkin',
+        contentId: checkinId,
+        reason: 'spam',
+      });
+    }
+    const items = await pending();
+    expect(items).toEqual([
+      expect.objectContaining({
+        source: 'user_report',
+        reportCount: 2,
+        reportReasons: ['spam'],
+        contentText: 'loud',
+        authorId: users[0],
+      }),
+    ]);
+
+    await moderation.reviewItem(items[0].id, users[1], 'removed');
+    expect(await pending()).toEqual([]);
+    const { rows } = await db.query(
+      `SELECT c.is_hidden, (SELECT array_agg(DISTINCT status::text) FROM reports
+         WHERE content_id = c.id) AS statuses FROM checkins c WHERE c.id = $1`,
+      [checkinId]
+    );
+    expect(rows[0]).toEqual({ is_hidden: true, statuses: ['actioned'] });
+    await db.query('UPDATE checkins SET is_hidden = false WHERE id = $1', [checkinId]);
+    await db.query('DELETE FROM moderation_items WHERE content_id = $1', [checkinId]);
+  });
+
+  it('lets a user change and clear their details, but not take a used name', async () => {
+    const profiles = new ProfileService();
+    const updated = await profiles.updateProfile(users[1], {
+      username: `${tag}new`,
+      firstName: '',
+    });
+    expect(updated.username).toBe(`${tag}new`);
+    expect(updated.firstName).toBeFalsy();
+    await expect(
+      profiles.updateProfile(users[1], { username: `${tag}A`.toUpperCase() })
+    ).rejects.toMatchObject({ statusCode: 409 });
   });
 
   it('exports a check-in with its date, review and photos', async () => {

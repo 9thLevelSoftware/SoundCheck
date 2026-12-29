@@ -15,6 +15,7 @@ jest.mock('../../utils/cache', () => ({
   getCache: jest.fn<() => Promise<any>>().mockResolvedValue(null),
   setCache: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
   getCacheVersion: jest.fn<() => Promise<number>>().mockResolvedValue(7),
+  viewerCacheScope: (userId: string) => `viewer:${userId}`,
   incrementCacheVersion: jest.fn<() => Promise<number>>().mockResolvedValue(8),
   CacheTTL: { SHORT: 60 },
 }));
@@ -49,14 +50,14 @@ describe('FeedService cache versions', () => {
     await service.getEventFeed(eventId, userId, 'cursor-2');
     await service.getGlobalFeed(userId, 'cursor-3');
 
-    expect(mockedGetCache).toHaveBeenCalledWith(`feed:friends:${userId}:v7:cursor-1`);
+    expect(mockedGetCache).toHaveBeenCalledWith(`feed:friends:${userId}:v7.7:cursor-1`);
     expect(mockedSetCache).toHaveBeenCalledWith(
-      `feed:happening:${userId}:v7`,
+      `feed:happening:${userId}:v7.7`,
       expect.any(Array),
       30
     );
-    expect(mockedGetCache).toHaveBeenCalledWith(`feed:event:${eventId}:v7:${userId}:cursor-2`);
-    expect(mockedGetCache).toHaveBeenCalledWith(`feed:global:v7:${userId}:cursor-3`);
+    expect(mockedGetCache).toHaveBeenCalledWith(`feed:event:${eventId}:v7:${userId}.7:cursor-2`);
+    expect(mockedGetCache).toHaveBeenCalledWith(`feed:global:v7:${userId}.7:cursor-3`);
   });
 
   it('invalidates feed caches by incrementing versions', async () => {
