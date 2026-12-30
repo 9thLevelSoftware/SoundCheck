@@ -12,6 +12,7 @@ import '../../checkins/domain/nearby_event.dart';
 import '../../checkins/presentation/event_check_in.dart';
 import 'rsvp_button.dart';
 import 'friends_going_widget.dart';
+import '../../../shared/utils/distance_formatter.dart';
 
 /// Provider to fetch event detail data.
 final eventDetailProvider = FutureProvider.autoDispose
@@ -430,7 +431,7 @@ class _EventContentState extends ConsumerState<_EventContent> {
           Padding(
             padding: const EdgeInsets.only(left: 26),
             child: Text(
-              '${event.distanceKm!.toStringAsFixed(1)} km away',
+              '${formatDistance(event.distanceKm!)} away',
               style: const TextStyle(
                 color: AppTheme.textSecondary,
                 fontSize: 13,

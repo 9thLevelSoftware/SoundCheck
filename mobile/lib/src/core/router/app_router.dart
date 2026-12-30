@@ -28,6 +28,7 @@ import '../../features/venues/presentation/venue_detail_screen.dart';
 import '../../features/venues/presentation/venues_screen.dart';
 import '../../features/bands/presentation/band_detail_screen.dart';
 import '../../features/bands/presentation/bands_screen.dart';
+import '../../features/saved/presentation/saved_screen.dart';
 import '../../features/checkins/presentation/checkin_detail_screen.dart';
 import '../../features/badges/presentation/badge_collection_screen.dart';
 import '../../features/sharing/presentation/celebration_screen.dart';
@@ -591,6 +592,12 @@ GoRouter goRouter(Ref ref) {
                 },
           );
         },
+      ),
+
+      GoRoute(
+        path: '/saved',
+        name: 'saved',
+        builder: (context, state) => const SavedScreen(),
       ),
 
       GoRoute(

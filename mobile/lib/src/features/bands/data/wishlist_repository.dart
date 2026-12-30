@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/api/dio_client.dart';
 import '../../../core/error/failures.dart';
+import '../domain/band.dart';
 
 /// Wishlist API — mirrors `GET/POST/DELETE /api/wishlist`.
 class WishlistRepository {
@@ -46,4 +47,52 @@ class WishlistRepository {
       return Left(_mapError(e));
     }
   }
+
+  /// The saved bands, most recently added first.
+  Future<Either<Failure, List<WishlistItem>>> getPage(
+    int page, {
+    required int limit,
+  }) async {
+    try {
+      final response = await _dioClient.get(
+        '/wishlist',
+        queryParameters: {'page': page, 'limit': limit},
+      );
+      final items = response.data['data']['items'] as List<dynamic>;
+      return Right([
+        for (final item in items)
+          WishlistItem.fromJson(item as Map<String, dynamic>),
+      ]);
+    } catch (e) {
+      return Left(_mapError(e));
+    }
+  }
+
+  /// Turn alerts about nearby shows of a saved band on or off.
+  Future<Either<Failure, void>> setAlerts(
+    String bandId, {
+    required bool enabled,
+  }) async {
+    try {
+      await _dioClient.patch(
+        '/wishlist/$bandId/notify',
+        data: {'notifyWhenNearby': enabled},
+      );
+      return const Right(null);
+    } catch (e) {
+      return Left(_mapError(e));
+    }
+  }
+}
+
+class WishlistItem {
+  const WishlistItem({required this.band, required this.alertsEnabled});
+
+  factory WishlistItem.fromJson(Map<String, dynamic> json) => WishlistItem(
+    band: Band.fromJson(json['band'] as Map<String, dynamic>),
+    alertsEnabled: json['notifyWhenNearby'] as bool,
+  );
+
+  final Band band;
+  final bool alertsEnabled;
 }

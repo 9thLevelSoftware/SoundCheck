@@ -340,6 +340,27 @@ export class EventService {
   }
 
   /**
+   * The shows a user said they are going to that have not been yet, soonest first
+   */
+  async getAttending(userId: string, page: number, limit: number): Promise<Event[]> {
+    const result = await this.db.query(
+      `SELECT
+         e.*,
+         v.id as v_id, v.name as venue_name, v.city as venue_city,
+         v.state as venue_state, v.image_url as venue_image,
+         (SELECT COUNT(*) FROM checkins c WHERE c.event_id = e.id) as checkin_count
+       FROM event_rsvps r
+       JOIN events e ON e.id = r.event_id
+       JOIN venues v ON v.id = e.venue_id
+       WHERE r.user_id = $1 AND ${upcomingEventSQL()} AND e.is_cancelled = FALSE
+       ORDER BY e.event_date, e.id
+       LIMIT $2 OFFSET $3`,
+      [userId, limit, (page - 1) * limit]
+    );
+    return this.mapDbEventsWithHeadliner(result.rows);
+  }
+
+  /**
    * Get trending events (most check-ins in last 30 days)
    */
   async getTrendingEvents(limit: number = 20): Promise<Event[]> {

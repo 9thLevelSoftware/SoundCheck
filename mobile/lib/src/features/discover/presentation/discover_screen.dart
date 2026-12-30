@@ -18,6 +18,7 @@ import '../domain/discovery_models.dart';
 import 'providers/discover_providers.dart';
 import '../../events/presentation/providers/event_providers.dart';
 import '../../trending/presentation/trending_feed_screen.dart';
+import '../../../shared/utils/distance_formatter.dart';
 
 part 'discover_screen.g.dart';
 
@@ -1573,8 +1574,7 @@ class _EventCard extends ConsumerWidget {
     } catch (_) {}
     final metaParts = [
       if (dateDisplay.isNotEmpty) dateDisplay,
-      if (event.distanceKm != null)
-        '${event.distanceKm!.toStringAsFixed(1)} km',
+      if (event.distanceKm != null) formatDistance(event.distanceKm!),
     ];
 
     return ShowPosterCard(

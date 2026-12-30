@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import 'providers/event_providers.dart';
+import '../../saved/presentation/saved_providers.dart';
 
 /// "I'm Going" toggle button for RSVP on events.
 /// Shows filled state when user has RSVP'd, outlined when not.
@@ -31,6 +32,7 @@ class _RsvpButtonState extends ConsumerState<RsvpButton> {
       if (!mounted) return;
       // Invalidate to refresh RSVP state from server
       ref.invalidate(userRsvpsProvider);
+      ref.invalidate(myShowsProvider);
       ref.invalidate(friendsGoingProvider(widget.eventId));
     } catch (e) {
       if (mounted) {

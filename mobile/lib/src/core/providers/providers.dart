@@ -43,6 +43,7 @@ import '../../features/notifications/data/notification_repository.dart';
 import '../../features/onboarding/presentation/onboarding_provider.dart';
 import '../../features/profile/data/profile_repository.dart';
 import '../../features/discover/data/discovery_repository.dart';
+import '../../features/saved/presentation/saved_providers.dart';
 
 part 'providers.g.dart';
 
@@ -542,6 +543,8 @@ class AuthenticatedSessionCacheInvalidator {
     revenueCatCustomerInfoProvider,
     serverSubscriptionStatusProvider,
     userRsvpsProvider,
+    myShowsProvider,
+    myWishlistProvider,
     friendsGoingProvider,
     userSuggestionsProvider,
     discoverBandSearchProvider,

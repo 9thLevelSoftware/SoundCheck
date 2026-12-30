@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/api/dio_client.dart';
 import '../../../core/error/failures.dart';
+import '../../discover/domain/discovery_models.dart';
 
 /// Data class representing friends going to an event
 class FriendsGoingData {
@@ -82,6 +83,26 @@ class RsvpRepository {
       final response = await _dioClient.get('/rsvp/me');
       final eventIds = response.data['data']['eventIds'] as List;
       return Right(eventIds.map((e) => e as String).toSet());
+    } catch (e) {
+      return Left(_mapErrorToFailure(e));
+    }
+  }
+
+  /// The upcoming shows the user is going to, soonest first.
+  Future<Either<Failure, List<DiscoverEvent>>> getMyEvents(
+    int page, {
+    required int limit,
+  }) async {
+    try {
+      final response = await _dioClient.get(
+        '/rsvp/me/events',
+        queryParameters: {'page': page, 'limit': limit},
+      );
+      final events = response.data['data']['events'] as List<dynamic>;
+      return Right([
+        for (final event in events)
+          DiscoverEvent.fromEventJson(event as Map<String, dynamic>),
+      ]);
     } catch (e) {
       return Left(_mapErrorToFailure(e));
     }

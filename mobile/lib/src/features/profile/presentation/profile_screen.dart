@@ -237,6 +237,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ),
 
+                      SliverToBoxAdapter(
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.event_available,
+                            color: AppTheme.voltLime,
+                          ),
+                          title: const Text('My shows & bands'),
+                          subtitle: const Text(
+                            "Shows you're going to and your wishlist",
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push('/saved'),
+                        ),
+                      ),
+
                       // Section: Badges (always visible)
                       SliverToBoxAdapter(
                         child: _SectionHeader(

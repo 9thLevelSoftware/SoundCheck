@@ -152,8 +152,8 @@
       "mountPath": "/api/rsvp",
       "mountExpression": "rsvpRoutes",
       "classification": "mobile-used",
-      "expectedEndpointCount": 3,
-      "signatureSha256": "2e171da9d83e8368716cca667f9e9985cb6f0d70fb58b284c57c9f02fed32119"
+      "expectedEndpointCount": 4,
+      "signatureSha256": "d885ae0113e3694dbd181f471f3999c0344c884bc861f7e2a13f9398ac204445"
     },
     "src/routes/searchRoutes.ts#router": {
       "mountPath": "/api/search",

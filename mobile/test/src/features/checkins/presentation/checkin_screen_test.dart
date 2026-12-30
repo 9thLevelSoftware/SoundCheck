@@ -49,7 +49,7 @@ void main() {
       expect(find.text('Shows near you'), findsOneWidget);
       expect(find.text('Summer Sound'), findsOneWidget);
       expect(find.text('SoundCheck Hall, New York'), findsOneWidget);
-      expect(find.text('1.2 km'), findsOneWidget);
+      expect(find.text('0.7 mi'), findsOneWidget);
       expect(find.text('Doors: 6:30 PM | Starts: 8:00 PM'), findsOneWidget);
       expect(find.text('The Headliners'), findsOneWidget);
       expect(find.text('12 checked in'), findsOneWidget);

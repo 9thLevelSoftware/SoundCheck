@@ -25,6 +25,10 @@ router.use(authenticateToken);
 // GET /api/rsvp/me
 router.get('/me', generalRateLimit, rsvpController.getUserRsvps);
 
+// Get the upcoming shows the current user is going to
+// GET /api/rsvp/me/events
+router.get('/me/events', generalRateLimit, rsvpController.getMyEvents);
+
 // Toggle RSVP for an event
 // POST /api/rsvp/:eventId
 router.post('/:eventId', rsvpRateLimit, validate(eventIdParamSchema), rsvpController.toggle);

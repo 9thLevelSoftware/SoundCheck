@@ -20,6 +20,7 @@ import '../../../shared/utils/a11y_utils.dart';
 import '../../bands/domain/band.dart';
 import '../../venues/domain/venue.dart';
 import '../../sharing/presentation/celebration_screen.dart';
+import '../../../shared/utils/distance_formatter.dart';
 
 /// Check-in Screen - Event-first quick-tap flow
 ///
@@ -1074,7 +1075,7 @@ class _EventCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    '${event.distanceKm!.toStringAsFixed(1)} km',
+                    formatDistance(event.distanceKm!),
                     style: const TextStyle(
                       color: AppTheme.voltLime,
                       fontSize: 12,

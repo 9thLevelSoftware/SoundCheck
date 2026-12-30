@@ -51,39 +51,47 @@ void main() {
       expect(repository.globalCursors, [null, 'next']);
     });
 
-    test('global feed surfaces initial and load-more failures', () async {
-      final repository = _FeedRepository()
-        ..global.addAll([
-          const Left(NetworkFailure('offline')),
-          Right(_page(['recovered'], cursor: 'next', hasMore: true)),
-          const Left(ServerFailure('timeout')),
-        ]);
-      final container = _container(repository);
-      addTearDown(container.dispose);
-      final subscription = container.listen(globalFeedProvider, (_, _) {});
-      addTearDown(subscription.close);
+    test(
+      'global feed shows a first-load failure, and keeps its rows after a later one',
+      () async {
+        final repository = _FeedRepository()
+          ..global.addAll([
+            const Left(NetworkFailure('offline')),
+            Right(_page(['recovered'], cursor: 'next', hasMore: true)),
+            const Left(ServerFailure('timeout')),
+            Right(_page(['next-page'])),
+          ]);
+        final container = _container(repository);
+        addTearDown(container.dispose);
+        final subscription = container.listen(globalFeedProvider, (_, _) {});
+        addTearDown(subscription.close);
 
-      await expectLater(
-        container.read(globalFeedProvider.future),
-        throwsA(
-          isA<Exception>().having(
-            (e) => e.toString(),
-            'message',
-            contains('offline'),
+        await expectLater(
+          container.read(globalFeedProvider.future),
+          throwsA(
+            isA<Exception>().having(
+              (e) => e.toString(),
+              'message',
+              contains('offline'),
+            ),
           ),
-        ),
-      );
+        );
 
-      container.invalidate(globalFeedProvider);
-      expect((await container.read(globalFeedProvider.future)).ids, [
-        'recovered',
-      ]);
-      await container.read(globalFeedProvider.notifier).loadMore();
-      expect(
-        container.read(globalFeedProvider),
-        isA<AsyncError<List<FeedItem>>>(),
-      );
-    });
+        container.invalidate(globalFeedProvider);
+        expect((await container.read(globalFeedProvider.future)).ids, [
+          'recovered',
+        ]);
+        await container.read(globalFeedProvider.notifier).loadMore();
+        expect(container.read(globalFeedProvider).hasError, isFalse);
+        expect(container.read(globalFeedProvider).value!.ids, ['recovered']);
+
+        await container.read(globalFeedProvider.notifier).loadMore();
+        expect(container.read(globalFeedProvider).value!.ids, [
+          'recovered',
+          'next-page',
+        ]);
+      },
+    );
 
     test(
       'friends feed prepends realtime items and fences duplicate loadMore',

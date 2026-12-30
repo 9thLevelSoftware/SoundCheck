@@ -64,6 +64,7 @@ jest.mock('../../utils/logger', () => ({
 }));
 
 import { CheckinCreatorService } from '../../services/checkin/CheckinCreatorService';
+import { venueClock } from '../../utils/eventDates';
 
 describe('CheckinCreatorService critical behavior', () => {
   const userId = '11111111-1111-4111-8111-111111111111';
@@ -102,7 +103,7 @@ describe('CheckinCreatorService critical behavior', () => {
   });
 
   it('commits an event-first check-in, preserves vibe tags, and queues idempotent badge evaluation', async () => {
-    const today = new Date().toISOString().substring(0, 10);
+    const today = venueClock(null, -71.0589).date;
     mockClientQuery.mockImplementation(async (sql: string) => {
       if (sql === 'BEGIN' || sql === 'COMMIT') return { rows: [], rowCount: 0 };
       if (sql.includes('FROM events e')) {
@@ -179,7 +180,7 @@ describe('CheckinCreatorService critical behavior', () => {
   });
 
   it('persists a rating sent with check-in creation instead of storing 0', async () => {
-    const today = new Date().toISOString().substring(0, 10);
+    const today = venueClock(null, -71.0589).date;
     mockClientQuery.mockImplementation(async (sql: string) => {
       if (sql === 'BEGIN' || sql === 'COMMIT') return { rows: [], rowCount: 0 };
       if (sql.includes('FROM events e')) {
@@ -225,7 +226,7 @@ describe('CheckinCreatorService critical behavior', () => {
   });
 
   it('rolls back a duplicate event check-in and returns a conflict without side effects', async () => {
-    const today = new Date().toISOString().substring(0, 10);
+    const today = venueClock(null, null).date;
     mockClientQuery.mockImplementation(async (sql: string) => {
       if (sql === 'BEGIN' || sql === 'ROLLBACK') return { rows: [] };
       if (sql.includes('FROM events e')) {

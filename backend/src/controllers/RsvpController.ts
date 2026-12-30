@@ -6,10 +6,12 @@
 
 import { Request, Response } from 'express';
 import { routeParams } from '../utils/requestParams';
+import { EventService } from '../services/EventService';
 import { RsvpService } from '../services/RsvpService';
 import { ApiResponse } from '../types';
 import { asyncHandler } from '../utils/asyncHandler';
 import { UnauthorizedError } from '../utils/errors';
+import { parseBoundedInt } from '../utils/queryBounds';
 
 /**
  * RsvpController: HTTP handlers for event RSVP ("I'm Going") operations.
@@ -18,6 +20,7 @@ import { UnauthorizedError } from '../utils/errors';
  */
 export class RsvpController {
   private rsvpService: RsvpService;
+  private eventService = new EventService();
 
   constructor(rsvpService?: RsvpService) {
     this.rsvpService = rsvpService ?? new RsvpService();
@@ -80,6 +83,29 @@ export class RsvpController {
     const response: ApiResponse = {
       success: true,
       data: { eventIds },
+    };
+    res.status(200).json(response);
+  });
+
+  /**
+   * Get the upcoming shows the current user is going to.
+   * GET /api/rsvp/me/events?page=&limit=
+   */
+  getMyEvents = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new UnauthorizedError('Authentication required');
+    }
+
+    const events = await this.eventService.getAttending(
+      userId,
+      parseBoundedInt(req.query.page, 1, { min: 1, max: 1000 }),
+      parseBoundedInt(req.query.limit, 20, { min: 1, max: 100 })
+    );
+
+    const response: ApiResponse = {
+      success: true,
+      data: { events },
     };
     res.status(200).json(response);
   });
