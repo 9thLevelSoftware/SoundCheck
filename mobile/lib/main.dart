@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'src/core/theme/app_theme.dart';
 import 'src/core/router/app_router.dart';
 import 'src/core/services/crash_reporting_service.dart';
-import 'src/core/services/analytics_service.dart';
+import 'src/core/services/usage_data_service.dart';
 import 'src/features/subscription/presentation/subscription_service.dart';
 
 void main() {
@@ -14,11 +14,8 @@ void main() {
     // Ensure Flutter binding is initialized (inside zone)
     WidgetsFlutterBinding.ensureInitialized();
 
-    // Initialize crash reporting (Sentry)
-    await CrashReportingService.init();
-
-    // Initialize analytics (Firebase Analytics)
-    await AnalyticsService.initialize();
+    // Crash reporting (Sentry) and analytics (Firebase), if the user allows it
+    await const UsageDataService().start();
 
     // Initialize RevenueCat subscriptions
     await SubscriptionService.initialize();

@@ -51,6 +51,11 @@ class AnalyticsService {
   /// Check if analytics is properly initialized
   static bool get isInitialized => _initialized && _analytics != null;
 
+  /// Turn collection on or off. Firebase remembers this between app starts.
+  static Future<void> setCollectionEnabled(bool enabled) async {
+    await _analytics?.setAnalyticsCollectionEnabled(enabled);
+  }
+
   /// Log a custom event
   static Future<void> logEvent({
     required String name,

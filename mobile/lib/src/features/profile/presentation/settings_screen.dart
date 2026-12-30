@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'settings_provider.dart';
 import 'providers/profile_providers.dart';
 import '../../../core/services/log_service.dart';
+import '../../../core/services/usage_data_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/providers.dart';
 import '../../../core/utils/app_info.dart';
@@ -155,6 +156,32 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.download_outlined),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _exportData(context, ref),
+                ),
+                _SettingsTile(
+                  title: 'Share usage and crash data',
+                  subtitle: 'From this phone, to help us fix problems',
+                  leading: const Icon(Icons.bar_chart),
+                  trailing: Switch(
+                    value: ref.watch(usageDataSharingProvider).value ?? false,
+                    onChanged: (value) async {
+                      try {
+                        await ref
+                            .read(usageDataSharingProvider.notifier)
+                            .setEnabled(value);
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Something went wrong. Restart the app to '
+                                'apply your choice.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                  ),
                 ),
                 _SettingsTile(
                   title: 'Privacy Policy',
