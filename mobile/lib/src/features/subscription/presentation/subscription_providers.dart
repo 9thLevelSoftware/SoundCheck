@@ -34,10 +34,7 @@ Future<CustomerInfo?> revenueCatCustomerInfo(Ref ref) async {
 Future<SubscriptionStatus> serverSubscriptionStatus(Ref ref) async {
   final repo = ref.watch(subscriptionRepositoryProvider);
   final result = await repo.getStatus();
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (status) => status,
-  );
+  return result.fold((failure) => throw failure, (status) => status);
 }
 
 /// Notifier for client-side premium state

@@ -146,7 +146,7 @@ class BandCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          '${band.totalCheckins} check-ins',
+                          '${band.totalCheckins} ${band.totalCheckins == 1 ? 'check-in' : 'check-ins'}',
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 12,

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderException;
+import '../../core/error/failures.dart';
 import '../../core/theme/app_theme.dart';
 import 'brand_widgets.dart';
 
@@ -97,6 +99,12 @@ class ErrorStateWidget extends StatelessWidget {
   }
 
   ErrorType _determineErrorType(Object error) {
+    if (error is ProviderException) return _determineErrorType(error.exception);
+    if (error is NetworkFailure) return ErrorType.network;
+    if (error is NotFoundFailure) return ErrorType.notFound;
+    if (error is AuthFailure || error is ForbiddenFailure) {
+      return ErrorType.unauthorized;
+    }
     if (error is DioException) {
       switch (error.type) {
         case DioExceptionType.connectionTimeout:

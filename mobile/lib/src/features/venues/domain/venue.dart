@@ -19,7 +19,10 @@ enum VenueType {
   @JsonValue('stadium')
   stadium,
   @JsonValue('other')
-  other,
+  other;
+
+  /// The API's name for this type.
+  String get apiValue => _$VenueTypeEnumMap[this]!;
 }
 
 /// Venue - The "Brewery/Bar" equivalent in the Untappd model

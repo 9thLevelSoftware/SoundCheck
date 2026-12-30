@@ -81,7 +81,7 @@ void main() {
         isA<ServerFailure>().having(
           (failure) => failure.message,
           'message',
-          contains('Unexpected error'),
+          contains('Something went wrong'),
         ),
       );
     });

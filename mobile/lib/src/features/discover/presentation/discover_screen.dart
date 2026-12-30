@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/providers.dart';
 import '../../../shared/services/location_service.dart';
 import '../../../shared/utils/a11y_utils.dart';
+import '../../../shared/utils/open_link.dart';
 import '../../../shared/widgets/brand_widgets.dart';
 import '../../bands/domain/band.dart';
 import '../../venues/domain/venue.dart';
@@ -441,7 +442,8 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
               (user) => _SearchResultItem(
                 type: SearchResultType.user,
                 name: '@${user.username}',
-                subtitle: '${user.totalCheckins} check-ins',
+                subtitle:
+                    '${user.totalCheckins} ${user.totalCheckins == 1 ? 'check-in' : 'check-ins'}',
                 onTap: () => context.push('/users/${user.id}'),
               ),
             ),
@@ -603,6 +605,19 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                 ),
               ),
             ),
+          // The licence of the map data asks for this credit
+          Positioned(
+            top: 4,
+            right: 8,
+            child: GestureDetector(
+              onTap: () =>
+                  openLink(context, 'https://www.openstreetmap.org/copyright'),
+              child: const Text(
+                '© OpenStreetMap contributors © CARTO',
+                style: TextStyle(color: AppTheme.textSecondary, fontSize: 11),
+              ),
+            ),
+          ),
           // Venue count indicator
           if (venuesWithLocation.isNotEmpty)
             Positioned(
@@ -630,7 +645,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      '${venuesWithLocation.length} venues',
+                      '${venuesWithLocation.length} ${venuesWithLocation.length == 1 ? 'venue' : 'venues'}',
                       style: const TextStyle(
                         color: AppTheme.textPrimary,
                         fontSize: 13,
@@ -802,7 +817,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  '${venue.totalCheckins} check-ins',
+                                  '${venue.totalCheckins} ${venue.totalCheckins == 1 ? 'check-in' : 'check-ins'}',
                                   style: const TextStyle(
                                     color: AppTheme.textTertiary,
                                     fontSize: 14,
@@ -876,6 +891,30 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
 
           // Genre Browse
           _buildGenreBrowseSection(genreListAsync),
+          const SizedBox(height: 24),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bands'),
+                    icon: const Icon(Icons.music_note),
+                    label: const Text('All bands'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/venues'),
+                    icon: const Icon(Icons.location_city),
+                    label: const Text('All venues'),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 24),
 
           // Trending Near You

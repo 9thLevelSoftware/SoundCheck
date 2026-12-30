@@ -1,5 +1,8 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../../core/error/failures.dart';
 import '../../../../core/providers/providers.dart';
 import '../../../../shared/services/location_service.dart';
 import '../../../bands/domain/band.dart';
@@ -52,10 +55,7 @@ Future<List<Band>> searchBandsForCheckin(Ref ref) async {
 
   final bandRepository = ref.watch(bandRepositoryProvider);
   final result = await bandRepository.getBands(search: query, limit: 10);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (bands) => bands,
-  );
+  return result.fold((failure) => throw failure, (bands) => bands);
 }
 
 /// Provider for vibe tags
@@ -63,10 +63,7 @@ Future<List<Band>> searchBandsForCheckin(Ref ref) async {
 Future<List<VibeTag>> vibeTags(Ref ref) async {
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getVibeTags();
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (tags) => tags,
-  );
+  return result.fold((failure) => throw failure, (tags) => tags);
 }
 
 /// Provider for band check-ins
@@ -74,10 +71,7 @@ Future<List<VibeTag>> vibeTags(Ref ref) async {
 Future<List<CheckIn>> bandCheckIns(Ref ref, String bandId) async {
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getCheckIns(bandId: bandId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (checkIns) => checkIns,
-  );
+  return result.fold((failure) => throw failure, (checkIns) => checkIns);
 }
 
 /// Provider for venue check-ins
@@ -85,10 +79,7 @@ Future<List<CheckIn>> bandCheckIns(Ref ref, String bandId) async {
 Future<List<CheckIn>> venueCheckIns(Ref ref, String venueId) async {
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getCheckIns(venueId: venueId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (checkIns) => checkIns,
-  );
+  return result.fold((failure) => throw failure, (checkIns) => checkIns);
 }
 
 /// Provider for user's check-ins
@@ -96,10 +87,7 @@ Future<List<CheckIn>> venueCheckIns(Ref ref, String venueId) async {
 Future<List<CheckIn>> userCheckIns(Ref ref, String userId) async {
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getCheckIns(userId: userId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (checkIns) => checkIns,
-  );
+  return result.fold((failure) => throw failure, (checkIns) => checkIns);
 }
 
 /// Provider for a single check-in detail
@@ -107,10 +95,7 @@ Future<List<CheckIn>> userCheckIns(Ref ref, String userId) async {
 Future<CheckIn> checkInDetail(Ref ref, String checkInId) async {
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getCheckInById(checkInId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (checkIn) => checkIn,
-  );
+  return result.fold((failure) => throw failure, (checkIn) => checkIn);
 }
 
 /// Provider for check-in toasts
@@ -118,10 +103,7 @@ Future<CheckIn> checkInDetail(Ref ref, String checkInId) async {
 Future<List<Toast>> checkInToasts(Ref ref, String checkInId) async {
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getCheckInToasts(checkInId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (toasts) => toasts,
-  );
+  return result.fold((failure) => throw failure, (toasts) => toasts);
 }
 
 /// Provider for check-in comments
@@ -129,19 +111,23 @@ Future<List<Toast>> checkInToasts(Ref ref, String checkInId) async {
 Future<List<CheckInComment>> checkInComments(Ref ref, String checkInId) async {
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getCheckInComments(checkInId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (comments) => comments,
-  );
+  return result.fold((failure) => throw failure, (comments) => comments);
 }
 
+// Actions like these are read, not watched, so nothing keeps them alive while
+// their request is out. Auto-disposed, they would throw when it comes back.
+
 /// Notifier for toasting/un-toasting check-ins
-@riverpod
+@Riverpod(keepAlive: true)
 class ToastCheckIn extends _$ToastCheckIn {
   @override
   Future<void> build() async {}
 
+  final _inFlight = <String>{};
+
+  /// Returns whether the user now toasts the check-in.
   Future<bool> toggle(String checkInId, bool hasToasted) async {
+    if (!_inFlight.add(checkInId)) return hasToasted;
     state = const AsyncValue.loading();
 
     final repository = ref.read(checkInRepositoryProvider);
@@ -150,25 +136,58 @@ class ToastCheckIn extends _$ToastCheckIn {
       final result = hasToasted
           ? await repository.untoastCheckIn(checkInId)
           : await repository.toastCheckIn(checkInId);
-      result.fold((failure) => throw Exception(failure.message), (_) {});
+      result.fold((failure) => throw failure, (_) {});
 
       // Invalidate related providers
       ref.invalidate(checkInToastsProvider(checkInId));
       ref.invalidate(checkInDetailProvider(checkInId));
-      ref.invalidate(globalFeedProvider);
-      ref.invalidate(friendsFeedProvider);
+      // Change the card in place: a reload would take the reader back to the
+      // first page of the feed.
+      if (ref.exists(globalFeedProvider)) {
+        ref
+            .read(globalFeedProvider.notifier)
+            .setToasted(checkInId, toasted: !hasToasted);
+      }
+      if (ref.exists(friendsFeedProvider)) {
+        ref
+            .read(friendsFeedProvider.notifier)
+            .setToasted(checkInId, toasted: !hasToasted);
+      }
 
       state = const AsyncValue.data(null);
       return !hasToasted;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       return hasToasted;
+    } finally {
+      _inFlight.remove(checkInId);
     }
   }
 }
 
+/// Toast a check-in, or take the toast back, and say so if that failed.
+Future<void> toggleToast(
+  BuildContext context,
+  WidgetRef ref,
+  String checkInId, {
+  required bool hasToasted,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  await ref.read(toastCheckInProvider.notifier).toggle(checkInId, hasToasted);
+  if (!context.mounted) return;
+  final error = ref.read(toastCheckInProvider).error;
+  if (error == null) return;
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(
+        error is Failure ? error.message : 'Could not save your toast.',
+      ),
+    ),
+  );
+}
+
 /// Notifier for adding comments
-@riverpod
+@Riverpod(keepAlive: true)
 class AddComment extends _$AddComment {
   @override
   Future<void> build() async {}
@@ -181,7 +200,7 @@ class AddComment extends _$AddComment {
     try {
       final result = await repository.addComment(checkInId, comment);
       final newComment = result.fold(
-        (failure) => throw Exception(failure.message),
+        (failure) => throw failure,
         (comment) => comment,
       );
 
@@ -201,7 +220,7 @@ class AddComment extends _$AddComment {
 }
 
 /// Notifier for deleting comments
-@riverpod
+@Riverpod(keepAlive: true)
 class DeleteComment extends _$DeleteComment {
   @override
   Future<void> build() async {}
@@ -213,7 +232,7 @@ class DeleteComment extends _$DeleteComment {
 
     try {
       final result = await repository.deleteComment(checkInId, commentId);
-      result.fold((failure) => throw Exception(failure.message), (_) {});
+      result.fold((failure) => throw failure, (_) {});
 
       // Invalidate comments provider
       ref.invalidate(checkInCommentsProvider(checkInId));
@@ -233,10 +252,7 @@ class DeleteComment extends _$DeleteComment {
 Future<Map<String, dynamic>> userCheckInStats(Ref ref, String userId) async {
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getUserStats(userId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (stats) => stats,
-  );
+  return result.fold((failure) => throw failure, (stats) => stats);
 }
 
 /// Provider for bands that recently played at a venue
@@ -249,7 +265,7 @@ Future<List<CheckInBand>> venueRecentBands(Ref ref, String venueId) async {
     limit: 20,
   );
   final checkIns = result.fold(
-    (failure) => throw Exception(failure.message),
+    (failure) => throw failure,
     (checkIns) => checkIns,
   );
 
@@ -276,21 +292,18 @@ Future<List<CheckInBand>> venueRecentBands(Ref ref, String venueId) async {
 @riverpod
 Future<List<NearbyEvent>> nearbyEvents(Ref ref) async {
   final position = await LocationService.getCurrentPosition();
-  if (position == null) return [];
+  if (position == null) throw const LocationFailure();
 
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getNearbyEvents(
     position.latitude,
     position.longitude,
   );
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (events) => events,
-  );
+  return result.fold((failure) => throw failure, (events) => events);
 }
 
 /// Notifier for creating event-first check-ins (single tap)
-@riverpod
+@Riverpod(keepAlive: true)
 class CreateEventCheckIn extends _$CreateEventCheckIn {
   @override
   Future<void> build() async {}
@@ -311,7 +324,7 @@ class CreateEventCheckIn extends _$CreateEventCheckIn {
         locationLon: locationLon,
       );
       final checkIn = result.fold(
-        (failure) => throw Exception(failure.message),
+        (failure) => throw failure,
         (checkIn) => checkIn,
       );
 
@@ -331,7 +344,7 @@ class CreateEventCheckIn extends _$CreateEventCheckIn {
 
 /// Notifier for creating manual check-ins (band + venue, no event)
 /// Fallback when user can't find their show in nearby events
-@riverpod
+@Riverpod(keepAlive: true)
 class CreateManualCheckIn extends _$CreateManualCheckIn {
   @override
   Future<void> build() async {}
@@ -360,7 +373,7 @@ class CreateManualCheckIn extends _$CreateManualCheckIn {
         locationLon: locationLon,
       );
       final checkIn = result.fold(
-        (failure) => throw Exception(failure.message),
+        (failure) => throw failure,
         (checkIn) => checkIn,
       );
 
@@ -379,7 +392,7 @@ class CreateManualCheckIn extends _$CreateManualCheckIn {
 }
 
 /// Notifier for submitting per-band and venue ratings
-@riverpod
+@Riverpod(keepAlive: true)
 class SubmitRatings extends _$SubmitRatings {
   @override
   Future<void> build() async {}
@@ -400,7 +413,7 @@ class SubmitRatings extends _$SubmitRatings {
         venueRating: venueRating,
       );
       final checkIn = result.fold(
-        (failure) => throw Exception(failure.message),
+        (failure) => throw failure,
         (checkIn) => checkIn,
       );
 

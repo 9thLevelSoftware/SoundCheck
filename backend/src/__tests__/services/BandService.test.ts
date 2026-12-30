@@ -128,7 +128,7 @@ describe('BandService', () => {
 
       expect(mockDb.query).toHaveBeenCalledTimes(2);
       const [, params] = mockDb.query.mock.calls[1];
-      expect(params).toContain('Jazz');
+      expect(params).toContainEqual(['jazz']);
     });
 
     it('should filter bands by minimum rating', async () => {

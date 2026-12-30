@@ -35,6 +35,8 @@ class EventDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      // The page brings its own bar once it has loaded.
+      appBar: eventAsync.hasValue ? null : AppBar(),
       body: BrandGradientBackground(
         heroAsset: AppTheme.discoverBackdropAsset,
         heroOpacity: 0.24,
@@ -240,8 +242,18 @@ class _EventContentState extends ConsumerState<_EventContent> {
                       ),
                     const SizedBox(height: 16),
                   ],
-                  Center(child: RsvpButton(eventId: eventId)),
-                  if (ticketUrl != null && ticketUrl.isNotEmpty) ...[
+                  if (isPastShow(event.eventDate))
+                    const Center(
+                      child: Text(
+                        'This show has already happened',
+                        style: TextStyle(color: AppTheme.textSecondary),
+                      ),
+                    )
+                  else
+                    Center(child: RsvpButton(eventId: eventId)),
+                  if (!isPastShow(event.eventDate) &&
+                      ticketUrl != null &&
+                      ticketUrl.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,

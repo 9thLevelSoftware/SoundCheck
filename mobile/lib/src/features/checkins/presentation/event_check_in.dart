@@ -28,6 +28,20 @@ bool isCheckInDay(String eventDate, {DateTime? now}) {
   return sameDay(clock) || sameDay(night);
 }
 
+/// Whether the show is over: its date has gone by, and it is no longer a day
+/// on which the user can check in.
+bool isPastShow(String eventDate, {DateTime? now}) {
+  final date = DateTime.tryParse(eventDate);
+  if (date == null) return false;
+  final clock = now ?? DateTime.now();
+  return DateTime(
+        date.year,
+        date.month,
+        date.day,
+      ).isBefore(DateTime(clock.year, clock.month, clock.day)) &&
+      !isCheckInDay(eventDate, now: clock);
+}
+
 /// Check the user in to [event], then replace the current screen with the
 /// celebration screen. Failures are shown in a snackbar.
 Future<void> checkInToEvent(
@@ -69,6 +83,7 @@ Future<void> checkInToEvent(
     SnackBar(
       content: Text(
         isDuplicate ? "You've already checked in to this event" : error,
+        style: isDuplicate ? const TextStyle(color: Colors.black87) : null,
       ),
       backgroundColor: isDuplicate ? AppTheme.warning : AppTheme.error,
     ),

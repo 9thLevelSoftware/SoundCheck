@@ -1,0 +1,81 @@
+/**
+ * The band and venue lists: filters, sorting and paging as the app asks for them.
+ */
+import Database from '../../config/database';
+import { BandService } from '../../services/BandService';
+import { VenueService } from '../../services/VenueService';
+
+const describeIntegration = process.env.RUN_INTEGRATION_TESTS === 'true' ? describe : describe.skip;
+
+describeIntegration('browse lists', () => {
+  const db = Database.getInstance();
+  const tag = `browse${Date.now()}`;
+  const bands = new BandService();
+  const venues = new VenueService();
+
+  const names = (rows: { name: string }[]) => rows.map((row) => row.name.replace(`${tag} `, ''));
+
+  beforeAll(async () => {
+    for (const [name, genre, year, rating] of [
+      ['A', 'Polka', 1990, 4],
+      ['B', 'Zydeco', null, 5],
+      ['C', 'Ska', 2010, 3],
+      ['D', 'Polka', 2010, 3],
+    ]) {
+      await db.query(
+        `INSERT INTO bands (name, genre, formed_year, average_rating) VALUES ($1, $2, $3, $4)`,
+        [`${tag} ${name}`, genre, year, rating]
+      );
+    }
+    for (const [name, type, capacity] of [
+      ['Bar', 'bar', 100],
+      ['Hall', 'concert_hall', 2000],
+      ['Arena', 'arena', 20000],
+      ['Unknown', 'club', null],
+    ]) {
+      await db.query(
+        `INSERT INTO venues (name, city, country, venue_type, capacity)
+         VALUES ($1, 'Testville', 'US', $2, $3)`,
+        [`${tag} ${name}`, type, capacity]
+      );
+    }
+  });
+
+  afterAll(async () => {
+    await db.query('DELETE FROM bands WHERE name LIKE $1', [`${tag} %`]);
+    await db.query('DELETE FROM venues WHERE name LIKE $1', [`${tag} %`]);
+  });
+
+  it('sorts bands by the keys the app sends, unknown years last', async () => {
+    const byRating = await bands.searchBands({ q: tag, sort: '-rating' });
+    expect(names(byRating.bands).slice(0, 2)).toEqual(['B', 'A']);
+
+    const newest = await bands.searchBands({ q: tag, sort: '-formedYear' });
+    expect(names(newest.bands)[3]).toBe('B');
+
+    const unknown = await bands.searchBands({ q: tag, sort: 'id; DROP TABLE bands' });
+    expect(names(unknown.bands)).toEqual(['A', 'B', 'C', 'D']);
+  });
+
+  it('matches any of several genres', async () => {
+    const result = await bands.searchBands({ q: tag, genre: 'polka,Ska' });
+    expect(names(result.bands)).toEqual(['A', 'C', 'D']);
+  });
+
+  it('neither repeats nor skips equal rows from page to page', async () => {
+    const seen: string[] = [];
+    for (const page of [1, 2, 3, 4]) {
+      const result = await bands.searchBands({ q: tag, sort: 'rating', page, limit: 1 });
+      seen.push(...names(result.bands));
+    }
+    expect(seen.sort()).toEqual(['A', 'B', 'C', 'D']);
+  });
+
+  it('filters venues by several types and by capacity', async () => {
+    const types = await venues.searchVenues({ q: tag, venueType: 'concert_hall,bar' });
+    expect(names(types.venues)).toEqual(['Bar', 'Hall']);
+
+    const sized = await venues.searchVenues({ q: tag, minCapacity: 500, maxCapacity: 5000 });
+    expect(names(sized.venues)).toEqual(['Hall']);
+  });
+});

@@ -25,8 +25,5 @@ Future<List<TrendingEvent>> trendingFeed(Ref ref) async {
     lon: position.longitude,
   );
 
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (events) => events,
-  );
+  return result.fold((failure) => throw failure, (events) => events);
 }

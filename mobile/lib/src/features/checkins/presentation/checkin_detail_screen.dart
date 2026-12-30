@@ -138,11 +138,8 @@ class _CheckInDetailScreenState extends ConsumerState<CheckInDetailScreen> {
     }
   }
 
-  Future<void> _handleToast(CheckIn checkIn) async {
-    await ref
-        .read(toastCheckInProvider.notifier)
-        .toggle(checkIn.id, checkIn.hasUserToasted);
-  }
+  Future<void> _handleToast(CheckIn checkIn) =>
+      toggleToast(context, ref, checkIn.id, hasToasted: checkIn.hasUserToasted);
 
   Future<void> _handleSubmitComment() async {
     final comment = _commentController.text.trim();

@@ -1,6 +1,7 @@
 import Database from '../config/database';
 import { Band, CreateBandRequest, SearchQuery } from '../types';
 import { BadRequestError, NotFoundError } from '../utils/errors';
+import { filterValues, listOrder } from '../utils/listSort';
 
 export class BandService {
   private db = Database.getInstance();
@@ -78,15 +79,7 @@ export class BandService {
     page: number;
     totalPages: number;
   }> {
-    const {
-      q = '',
-      genre,
-      rating,
-      page = 1,
-      limit = 20,
-      sort = 'name',
-      order = 'asc',
-    } = searchQuery;
+    const { q = '', genre, rating, page = 1, limit = 20, sort, order } = searchQuery;
 
     const offset = (page - 1) * limit;
     const conditions: string[] = ['is_active = true'];
@@ -105,11 +98,12 @@ export class BandService {
     }
 
     // Genre filter (uses genres TEXT[] column)
-    if (genre) {
+    const wantedGenres = filterValues(genre).map((name) => name.toLowerCase());
+    if (wantedGenres.length > 0) {
       conditions.push(
-        `EXISTS (SELECT 1 FROM unnest(genres) g WHERE LOWER(g) = LOWER($${paramCount}))`
+        `EXISTS (SELECT 1 FROM unnest(genres) g WHERE LOWER(g) = ANY($${paramCount}::text[]))`
       );
-      values.push(genre);
+      values.push(wantedGenres);
       paramCount++;
     }
 
@@ -120,18 +114,17 @@ export class BandService {
       paramCount++;
     }
 
-    // Validate sort column
-    const allowedSortColumns = [
-      'name',
-      'genre',
-      'formed_year',
-      'hometown',
-      'average_rating',
-      'total_checkins',
-      'created_at',
-    ];
-    const sortColumn = allowedSortColumns.includes(sort) ? sort : 'name';
-    const sortOrder = order === 'desc' ? 'DESC' : 'ASC';
+    const orderBy = listOrder(sort, order, {
+      name: 'name',
+      genre: 'genre',
+      formed_year: 'formed_year',
+      formedYear: 'formed_year',
+      hometown: 'hometown',
+      average_rating: 'average_rating',
+      rating: 'average_rating',
+      total_checkins: 'total_checkins',
+      created_at: 'created_at',
+    });
 
     // Count query
     const countQuery = `
@@ -147,7 +140,7 @@ export class BandService {
              total_checkins, is_active, claimed_by_user_id, created_at, updated_at
       FROM bands
       WHERE ${conditions.join(' AND ')}
-      ORDER BY ${sortColumn} ${sortOrder}
+      ORDER BY ${orderBy}
       LIMIT $${paramCount} OFFSET $${paramCount + 1}
     `;
 

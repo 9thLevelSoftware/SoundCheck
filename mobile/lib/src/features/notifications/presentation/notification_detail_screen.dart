@@ -58,10 +58,10 @@ class NotificationDetailScreen extends ConsumerWidget {
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppTheme.voltLime),
           ),
-          error: (error, _) => _EmptyNotificationState(
+          error: (error, _) => const _EmptyNotificationState(
             icon: Icons.error_outline,
             title: 'Error loading notification',
-            subtitle: error.toString(),
+            subtitle: 'Please go back and try again.',
           ),
         ),
       ),

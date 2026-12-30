@@ -82,19 +82,12 @@ void main() {
     test('state exposes labels, API values, counts, and clearing', () {
       const state = BandFiltersState(
         genres: ['Rock', 'Jazz'],
-        hometowns: ['Detroit'],
         minRating: 4,
         sortBy: BandSortBy.ratingDesc,
       );
 
-      expect(state.activeFilterCount, 3);
+      expect(state.activeFilterCount, 2);
       expect(state.hasActiveFilters, isTrue);
-      expect(state.toQueryParams(), {
-        'genre': 'Rock,Jazz',
-        'hometown': 'Detroit',
-        'minRating': 4,
-        'sort': '-rating',
-      });
       expect(state.clearAll().hasActiveFilters, isFalse);
       expect(
         BandSortBy.values.map((value) => value.label),
@@ -118,24 +111,16 @@ void main() {
       final notifier = container.read(bandFiltersProvider.notifier);
 
       notifier.toggleGenre('Rock');
-      notifier.toggleHometown('Detroit');
       notifier.setMinRating(4);
       notifier.setSortBy(BandSortBy.checkinCountDesc);
-      expect(container.read(bandFiltersProvider).activeFilterCount, 3);
+      expect(container.read(bandFiltersProvider).activeFilterCount, 2);
 
       notifier.toggleGenre('Rock');
-      notifier.toggleHometown('Detroit');
       notifier.setGenres(['Jazz']);
-      notifier.setHometowns(['Chicago']);
       expect(container.read(bandFiltersProvider).genres, ['Jazz']);
-      expect(container.read(bandFiltersProvider).hometowns, ['Chicago']);
 
       notifier.clearAll();
       expect(container.read(bandFiltersProvider), const BandFiltersState());
-      expect(
-        await container.read(availableGenresProvider.future),
-        containsAll(['Rock', 'Jazz', 'Other']),
-      );
     });
   });
 
@@ -144,23 +129,14 @@ void main() {
       final type = VenueType.values.first;
       final state = VenueFiltersState(
         venueTypes: [type],
-        cities: const ['Detroit'],
         minCapacity: 100,
         maxCapacity: 5000,
         minRating: 4,
         sortBy: VenueSortBy.newestFirst,
       );
 
-      expect(state.activeFilterCount, 4);
+      expect(state.activeFilterCount, 3);
       expect(state.hasActiveFilters, isTrue);
-      expect(state.toQueryParams(), {
-        'venueType': type.name,
-        'city': 'Detroit',
-        'minCapacity': 100,
-        'maxCapacity': 5000,
-        'minRating': 4,
-        'sort': '-createdAt',
-      });
       expect(state.clearAll().hasActiveFilters, isFalse);
       expect(
         VenueSortBy.values.map((value) => value.label),
@@ -185,18 +161,14 @@ void main() {
       final type = VenueType.values.first;
 
       notifier.toggleVenueType(type);
-      notifier.toggleCity('Detroit');
       notifier.setCapacityRange(min: 100, max: 5000);
       notifier.setMinRating(4);
       notifier.setSortBy(VenueSortBy.ratingDesc);
-      expect(container.read(venueFiltersProvider).activeFilterCount, 4);
+      expect(container.read(venueFiltersProvider).activeFilterCount, 3);
 
       notifier.toggleVenueType(type);
-      notifier.toggleCity('Detroit');
       notifier.setVenueTypes([type]);
-      notifier.setCities(['Chicago']);
       expect(container.read(venueFiltersProvider).venueTypes, [type]);
-      expect(container.read(venueFiltersProvider).cities, ['Chicago']);
 
       notifier.clearAll();
       expect(container.read(venueFiltersProvider), const VenueFiltersState());

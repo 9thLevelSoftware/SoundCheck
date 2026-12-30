@@ -92,6 +92,33 @@ void main() {
       expect(webSocket.joinedEventIds, isEmpty);
     });
 
+    for (final (error, title, action) in const [
+      (LocationFailure(), 'Where are you?', 'Use my location'),
+      (
+        NetworkFailure('No internet connection.'),
+        "We couldn't load shows near you",
+        'Try again',
+      ),
+    ]) {
+      testWidgets('explains a ${error.runtimeType}', (tester) async {
+        final webSocket = _ScreenWebSocketService();
+        addTearDown(webSocket.dispose);
+        await tester.pumpWidget(
+          _app(
+            repository: _ScreenCheckInRepository(),
+            webSocket: webSocket,
+            nearbyEvents: const [],
+            nearbyError: error,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(title), findsOneWidget);
+        expect(find.text(action), findsOneWidget);
+        expect(find.text('Check in manually'), findsOneWidget);
+      });
+    }
+
     testWidgets('empty event results offer a working manual fallback', (
       tester,
     ) async {
@@ -109,7 +136,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No shows near you right now'), findsOneWidget);
-      expect(find.text('Grant location access'), findsOneWidget);
+      expect(find.text('Look again'), findsOneWidget);
 
       await tester.tap(find.text('Check in manually'));
       await tester.pumpAndSettle();
@@ -308,6 +335,7 @@ Widget _app({
   required _ScreenCheckInRepository repository,
   required _ScreenWebSocketService webSocket,
   required List<NearbyEvent> nearbyEvents,
+  Failure? nearbyError,
   List<Band> bands = const [_band],
 }) {
   final router = GoRouter(
@@ -337,7 +365,9 @@ Widget _app({
       checkInRepositoryProvider.overrideWithValue(repository),
       venueRepositoryProvider.overrideWithValue(_ScreenVenueRepository()),
       webSocketServiceProvider.overrideWithValue(webSocket),
-      nearbyEventsProvider.overrideWith((_) async => nearbyEvents),
+      nearbyEventsProvider.overrideWith(
+        (_) async => nearbyError == null ? nearbyEvents : throw nearbyError,
+      ),
       searchBandsForCheckinProvider.overrideWith((_) async => bands),
       bandRepositoryProvider.overrideWithValue(_ScreenBandRepository()),
       vibeTagsProvider.overrideWith((_) async => _vibes),

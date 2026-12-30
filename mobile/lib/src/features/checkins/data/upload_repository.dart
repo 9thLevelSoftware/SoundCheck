@@ -53,7 +53,7 @@ class UploadRepository {
   Failure _mapErrorToFailure(Object e) {
     if (e is Failure) return e;
     if (e is DioException) return DioClient.handleDioError(e);
-    return ServerFailure('Unexpected error: $e');
+    return unexpectedFailure(e);
   }
 
   /// Request presigned upload URLs from the backend.
@@ -205,7 +205,8 @@ class UploadRepository {
         return Left(
           presignedUrlsResult.fold(
             (l) => l,
-            (r) => const ServerFailure('Unexpected error'),
+            (r) =>
+                const ServerFailure('Something went wrong. Please try again.'),
           ),
         );
       } else {
@@ -228,7 +229,9 @@ class UploadRepository {
           return Left(
             uploadResult.fold(
               (l) => l,
-              (r) => const ServerFailure('Unexpected error'),
+              (r) => const ServerFailure(
+                'Something went wrong. Please try again.',
+              ),
             ),
           );
         }

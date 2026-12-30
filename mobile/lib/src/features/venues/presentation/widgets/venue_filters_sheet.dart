@@ -84,7 +84,7 @@ class VenueFiltersSheet extends ConsumerWidget {
                     const SizedBox(height: AppTheme.spacing24),
 
                     // Capacity Filter
-                    _buildCapacitySection(context, filters, notifier),
+                    const _CapacitySection(),
                     const SizedBox(height: AppTheme.spacing24),
                   ],
                 ),
@@ -228,17 +228,68 @@ class VenueFiltersSheet extends ConsumerWidget {
     );
   }
 
-  Widget _buildCapacitySection(
-    BuildContext context,
-    VenueFiltersState filters,
-    VenueFilters notifier,
-  ) {
-    final minController = TextEditingController(
-      text: filters.minCapacity?.toString() ?? '',
-    );
-    final maxController = TextEditingController(
-      text: filters.maxCapacity?.toString() ?? '',
-    );
+  String _venueTypeLabel(VenueType type) {
+    switch (type) {
+      case VenueType.concertHall:
+        return 'Concert Hall';
+      case VenueType.club:
+        return 'Club';
+      case VenueType.arena:
+        return 'Arena';
+      case VenueType.outdoor:
+        return 'Outdoor';
+      case VenueType.bar:
+        return 'Bar';
+      case VenueType.theater:
+        return 'Theater';
+      case VenueType.stadium:
+        return 'Stadium';
+      case VenueType.other:
+        return 'Other';
+    }
+  }
+}
+
+class _CapacitySection extends ConsumerStatefulWidget {
+  const _CapacitySection();
+
+  @override
+  ConsumerState<_CapacitySection> createState() => _CapacitySectionState();
+}
+
+class _CapacitySectionState extends ConsumerState<_CapacitySection> {
+  // Kept between rebuilds: a new controller would move the cursor to the start
+  // after every digit.
+  late final TextEditingController _min;
+  late final TextEditingController _max;
+
+  @override
+  void initState() {
+    super.initState();
+    final filters = ref.read(venueFiltersProvider);
+    _min = TextEditingController(text: filters.minCapacity?.toString());
+    _max = TextEditingController(text: filters.maxCapacity?.toString());
+  }
+
+  @override
+  void dispose() {
+    _min.dispose();
+    _max.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filters = ref.watch(venueFiltersProvider);
+    final notifier = ref.read(venueFiltersProvider.notifier);
+    ref.listen(venueFiltersProvider, (previous, next) {
+      if (previous?.minCapacity != null && next.minCapacity == null) {
+        _min.clear();
+      }
+      if (previous?.maxCapacity != null && next.maxCapacity == null) {
+        _max.clear();
+      }
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,7 +303,7 @@ class VenueFiltersSheet extends ConsumerWidget {
           children: [
             Expanded(
               child: TextField(
-                controller: minController,
+                controller: _min,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
                   labelText: 'Min',
@@ -268,7 +319,7 @@ class VenueFiltersSheet extends ConsumerWidget {
             const SizedBox(width: AppTheme.spacing16),
             Expanded(
               child: TextField(
-                controller: maxController,
+                controller: _max,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
                   labelText: 'Max',
@@ -294,26 +345,5 @@ class VenueFiltersSheet extends ConsumerWidget {
           ),
       ],
     );
-  }
-
-  String _venueTypeLabel(VenueType type) {
-    switch (type) {
-      case VenueType.concertHall:
-        return 'Concert Hall';
-      case VenueType.club:
-        return 'Club';
-      case VenueType.arena:
-        return 'Arena';
-      case VenueType.outdoor:
-        return 'Outdoor';
-      case VenueType.bar:
-        return 'Bar';
-      case VenueType.theater:
-        return 'Theater';
-      case VenueType.stadium:
-        return 'Stadium';
-      case VenueType.other:
-        return 'Other';
-    }
   }
 }

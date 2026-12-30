@@ -442,7 +442,7 @@ class PushNotificationService {
       return;
     }
     final result = await repository.unregisterDeviceToken(token);
-    result.fold((failure) => throw Exception(failure.message), (_) {});
+    result.fold((failure) => throw failure, (_) {});
   }
 
   Future<void> _sendTokenToBackend(String token) async {
@@ -451,7 +451,7 @@ class PushNotificationService {
 
     final platform = Platform.isIOS ? 'ios' : 'android';
     final result = await repository.registerDeviceToken(token, platform);
-    result.fold((failure) => throw Exception(failure.message), (_) {});
+    result.fold((failure) => throw failure, (_) {});
   }
 
   /// Cancel session-scoped Firebase subscriptions while preserving tap stream

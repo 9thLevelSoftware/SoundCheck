@@ -18,10 +18,7 @@ final blockStatusProvider = FutureProvider.autoDispose.family<bool, String>((
   userId,
 ) async {
   final result = await ref.watch(blockRepositoryProvider).isBlocked(userId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (blocked) => blocked,
-  );
+  return result.fold((failure) => throw failure, (blocked) => blocked);
 });
 
 /// List of all blocked users.
@@ -29,10 +26,7 @@ final blockStatusProvider = FutureProvider.autoDispose.family<bool, String>((
 final blockedUsersProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
       final result = await ref.watch(blockRepositoryProvider).getBlockedUsers();
-      return result.fold(
-        (failure) => throw Exception(failure.message),
-        (users) => users,
-      );
+      return result.fold((failure) => throw failure, (users) => users);
     });
 
 /// Provider to fetch another user's public profile.

@@ -479,7 +479,7 @@ class _DefaultAuthenticatedSessionIntegrations
     final result = await _ref
         .read(feedRepositoryProvider)
         .unregisterDeviceToken(pushToken);
-    result.fold<void>((failure) => throw Exception(failure.message), (_) {});
+    result.fold<void>((failure) => throw failure, (_) {});
   }
 
   Future<void> _runCleanupStep(
@@ -630,7 +630,7 @@ class AuthState extends _$AuthState {
       );
 
       final authResponse = result.fold<AuthResponse>(
-        (failure) => throw Exception(failure.message),
+        (failure) => throw failure,
         (response) => response,
       );
       if (!_isCurrentSession(generation)) return;

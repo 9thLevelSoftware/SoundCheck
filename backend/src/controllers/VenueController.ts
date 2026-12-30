@@ -52,8 +52,14 @@ export class VenueController {
     const searchQuery: SearchQuery = {
       q: req.query.q as string,
       city: req.query.city as string,
-      venueType: req.query.venueType as any,
+      venueType: req.query.venueType as string,
       rating: req.query.rating ? parseFloat(req.query.rating as string) : undefined,
+      minCapacity: req.query.minCapacity
+        ? parseBoundedInt(req.query.minCapacity, 0, { min: 0, max: 1000000 })
+        : undefined,
+      maxCapacity: req.query.maxCapacity
+        ? parseBoundedInt(req.query.maxCapacity, 0, { min: 0, max: 1000000 })
+        : undefined,
       page: parseBoundedInt(req.query.page, 1, { min: 1, max: 10000 }),
       limit: parseBoundedInt(req.query.limit, 20, { min: 1, max: 100 }),
       sort: req.query.sort as string,

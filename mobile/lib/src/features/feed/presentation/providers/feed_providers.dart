@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/providers/providers.dart';
-import '../../../../core/error/failures.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/feed_item.dart';
 import '../../domain/happening_now_group.dart';
@@ -15,10 +14,22 @@ export '../../../../core/providers/providers.dart' show feedRepositoryProvider;
 
 part 'feed_providers.g.dart';
 
-/// Helper to convert Failure to an exception for Riverpod error handling
-Exception _failureToError(Failure failure) {
-  return Exception(failure.message);
-}
+List<FeedItem> _withToast(
+  List<FeedItem> items,
+  String checkinId, {
+  required bool toasted,
+}) => [
+  for (final item in items)
+    if (item.checkinId == checkinId && item.hasUserToasted != toasted)
+      item.copyWith(
+        hasUserToasted: toasted,
+        toastCount: toasted
+            ? item.toastCount + 1
+            : (item.toastCount - 1).clamp(0, item.toastCount),
+      )
+    else
+      item,
+];
 
 /// Global discovery feed with cursor-based pagination
 @riverpod
@@ -39,7 +50,7 @@ class GlobalFeedNotifier extends _$GlobalFeedNotifier {
   Future<List<FeedItem>> _fetchPage() async {
     final repo = ref.read(feedRepositoryProvider);
     final result = await repo.getGlobalFeed(cursor: _nextCursor);
-    return result.fold((failure) => throw _failureToError(failure), (page) {
+    return result.fold((failure) => throw failure, (page) {
       _nextCursor = page.nextCursor;
       _hasMore = page.hasMore;
       _items = [..._items, ...page.items];
@@ -55,6 +66,13 @@ class GlobalFeedNotifier extends _$GlobalFeedNotifier {
     } finally {
       _isLoadingMore = false;
     }
+  }
+
+  /// Show the user's toast on a card, or take it away.
+  void setToasted(String checkinId, {required bool toasted}) {
+    if (!state.hasValue) return;
+    _items = _withToast(_items, checkinId, toasted: toasted);
+    state = AsyncValue.data(_items);
   }
 }
 
@@ -77,7 +95,7 @@ class FriendsFeedNotifier extends _$FriendsFeedNotifier {
   Future<List<FeedItem>> _fetchPage() async {
     final repo = ref.read(feedRepositoryProvider);
     final result = await repo.getFriendsFeed(cursor: _nextCursor);
-    return result.fold((failure) => throw _failureToError(failure), (page) {
+    return result.fold((failure) => throw failure, (page) {
       _nextCursor = page.nextCursor;
       _hasMore = page.hasMore;
       _items = [..._items, ...page.items];
@@ -97,6 +115,13 @@ class FriendsFeedNotifier extends _$FriendsFeedNotifier {
 
   void prependItems(List<FeedItem> newItems) {
     _items = [...newItems, ..._items];
+    state = AsyncValue.data(_items);
+  }
+
+  /// Show the user's toast on a card, or take it away.
+  void setToasted(String checkinId, {required bool toasted}) {
+    if (!state.hasValue) return;
+    _items = _withToast(_items, checkinId, toasted: toasted);
     state = AsyncValue.data(_items);
   }
 }
@@ -120,7 +145,7 @@ class EventFeedNotifier extends _$EventFeedNotifier {
   Future<List<FeedItem>> _fetchPage(String eventId) async {
     final repo = ref.read(feedRepositoryProvider);
     final result = await repo.getEventFeed(eventId, cursor: _nextCursor);
-    return result.fold((failure) => throw _failureToError(failure), (page) {
+    return result.fold((failure) => throw failure, (page) {
       _nextCursor = page.nextCursor;
       _hasMore = page.hasMore;
       _items = [..._items, ...page.items];
@@ -145,10 +170,7 @@ class EventFeedNotifier extends _$EventFeedNotifier {
 Future<List<HappeningNowGroup>> happeningNow(Ref ref) async {
   final repo = ref.watch(feedRepositoryProvider);
   final result = await repo.getHappeningNow();
-  return result.fold(
-    (failure) => throw _failureToError(failure),
-    (data) => data,
-  );
+  return result.fold((failure) => throw failure, (data) => data);
 }
 
 /// Unseen counts per feed tab
@@ -156,10 +178,7 @@ Future<List<HappeningNowGroup>> happeningNow(Ref ref) async {
 Future<UnseenCounts> unseenCounts(Ref ref) async {
   final repo = ref.watch(feedRepositoryProvider);
   final result = await repo.getUnseenCounts();
-  return result.fold(
-    (failure) => throw _failureToError(failure),
-    (data) => data,
-  );
+  return result.fold((failure) => throw failure, (data) => data);
 }
 
 /// New checkin count -- tracks WebSocket arrivals since last feed refresh

@@ -9,7 +9,7 @@ import '../data/onboarding_repository.dart';
 part 'onboarding_provider.g.dart';
 
 /// Tracks whether onboarding has been completed (local SharedPreferences).
-@riverpod
+@Riverpod(keepAlive: true)
 class OnboardingState extends _$OnboardingState {
   @override
   Future<bool> build() async {
@@ -57,7 +57,8 @@ class SelectedGenres extends _$SelectedGenres {
 /// Genres are stored in SharedPreferences as a JSON string list.
 /// After the user logs in, [syncGenresToBackendIfNeeded] should be called
 /// from the auth success callback to push them to the backend API.
-@riverpod
+// Read, not watched: it has to outlive its own request.
+@Riverpod(keepAlive: true)
 class GenrePersistence extends _$GenrePersistence {
   static const _prefsKey = 'pending_genre_preferences';
 
@@ -84,13 +85,10 @@ class GenrePersistence extends _$GenrePersistence {
 
     final repo = ref.read(onboardingRepositoryProvider);
     final saveResult = await repo.saveGenrePreferences(genres);
-    saveResult.fold((failure) => throw Exception(failure.message), (_) {});
+    saveResult.fold((failure) => throw failure, (_) {});
 
     final completionResult = await repo.completeOnboarding();
-    completionResult.fold(
-      (failure) => throw Exception(failure.message),
-      (_) {},
-    );
+    completionResult.fold((failure) => throw failure, (_) {});
 
     // Clear local pending genres only after both server writes succeed. The
     // session bootstrap records failures and can retry while this value stays.

@@ -32,10 +32,7 @@ final accountSettingsProvider = FutureProvider.autoDispose<AccountSettings>((
 Future<List<CheckIn>> userRecentCheckins(Ref ref, String userId) async {
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getUserRecentCheckIns(userId, limit: 5);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (data) => data,
-  );
+  return result.fold((failure) => throw failure, (data) => data);
 }
 
 /// Provider for user's genre stats (computed from check-ins)
@@ -48,10 +45,7 @@ Future<List<Map<String, dynamic>>> userGenreStats(
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getCheckIns(userId: userId, limit: 100);
 
-  final checkins = result.fold(
-    (failure) => throw Exception(failure.message),
-    (data) => data,
-  );
+  final checkins = result.fold((failure) => throw failure, (data) => data);
 
   // Compute genre counts
   final genreCounts = <String, int>{};
@@ -82,10 +76,7 @@ Future<List<Map<String, dynamic>>> userGenreStats(
 Future<List<UserBadge>> userBadges(Ref ref, String userId) async {
   final repository = ref.watch(badgeRepositoryProvider);
   final result = await repository.getUserBadges(userId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (data) => data,
-  );
+  return result.fold((failure) => throw failure, (data) => data);
 }
 
 /// Provider for concert cred aggregate stats from server
@@ -93,8 +84,5 @@ Future<List<UserBadge>> userBadges(Ref ref, String userId) async {
 Future<ConcertCred> concertCred(Ref ref, String userId) async {
   final repository = ref.watch(profileRepositoryProvider);
   final result = await repository.getConcertCred(userId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (data) => data,
-  );
+  return result.fold((failure) => throw failure, (data) => data);
 }

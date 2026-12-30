@@ -466,9 +466,9 @@ async function seedDatabase() {
       const query = `
         INSERT INTO venues (name, description, address, city, state, country, postal_code,
                            latitude, longitude, website_url, phone, capacity, venue_type, image_url)
-        SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+        SELECT $1::varchar, $2, $3, $4::varchar, $5::varchar, $6, $7, $8, $9, $10, $11, $12, $13, $14
         WHERE NOT EXISTS (
-          SELECT 1 FROM venues WHERE name = $1 AND city = $4 AND state = $5
+          SELECT 1 FROM venues WHERE name = $1::varchar AND city = $4::varchar AND state = $5::varchar
         )
         RETURNING id
       `;
@@ -511,9 +511,9 @@ async function seedDatabase() {
     for (const band of bands) {
       const query = `
         INSERT INTO bands (name, description, genre, formed_year, hometown, image_url)
-        SELECT $1, $2, $3, $4, $5, $6
+        SELECT $1::varchar, $2, $3, $4, $5, $6
         WHERE NOT EXISTS (
-          SELECT 1 FROM bands WHERE name = $1
+          SELECT 1 FROM bands WHERE name = $1::varchar
         )
         RETURNING id
       `;

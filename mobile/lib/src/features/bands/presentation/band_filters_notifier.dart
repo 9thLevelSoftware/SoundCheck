@@ -22,20 +22,6 @@ class BandFilters extends _$BandFilters {
     state = state.copyWith(genres: genres);
   }
 
-  void toggleHometown(String hometown) {
-    final hometowns = List<String>.from(state.hometowns);
-    if (hometowns.contains(hometown)) {
-      hometowns.remove(hometown);
-    } else {
-      hometowns.add(hometown);
-    }
-    state = state.copyWith(hometowns: hometowns);
-  }
-
-  void setHometowns(List<String> hometowns) {
-    state = state.copyWith(hometowns: hometowns);
-  }
-
   void setMinRating(double? rating) {
     state = state.copyWith(minRating: rating);
   }
@@ -47,28 +33,4 @@ class BandFilters extends _$BandFilters {
   void clearAll() {
     state = const BandFiltersState();
   }
-}
-
-@riverpod
-Future<List<String>> availableGenres(Ref ref) async {
-  // This would fetch from the API in a real scenario
-  // For now, return a default list
-  return [
-    'Rock',
-    'Pop',
-    'Jazz',
-    'Blues',
-    'Metal',
-    'Alternative',
-    'Indie',
-    'Electronic',
-    'Hip Hop',
-    'Country',
-    'Folk',
-    'Punk',
-    'Reggae',
-    'Classical',
-    'R&B',
-    'Other',
-  ];
 }

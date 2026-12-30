@@ -9,10 +9,7 @@ part 'band_providers.g.dart';
 Future<List<CheckIn>> bandGlobalCheckins(Ref ref, String bandId) async {
   final repository = ref.watch(checkInRepositoryProvider);
   final result = await repository.getCheckIns(bandId: bandId, limit: 20);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (data) => data,
-  );
+  return result.fold((failure) => throw failure, (data) => data);
 }
 
 /// Provider for current user's check-ins for a band
@@ -28,8 +25,5 @@ Future<List<CheckIn>> bandUserCheckins(Ref ref, String bandId) async {
     userId: user.id,
     limit: 20,
   );
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (data) => data,
-  );
+  return result.fold((failure) => throw failure, (data) => data);
 }

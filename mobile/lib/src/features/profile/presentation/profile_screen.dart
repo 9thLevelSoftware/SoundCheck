@@ -441,6 +441,9 @@ class _ProfileHeader extends ConsumerWidget {
                       icon: const Icon(Icons.edit, size: 16),
                       label: const Text('Edit'),
                       style: OutlinedButton.styleFrom(
+                        // The theme's buttons are as wide as they can be,
+                        // which a Row cannot lay out.
+                        minimumSize: const Size(0, 44),
                         foregroundColor: AppTheme.textPrimary,
                         side: BorderSide(
                           color: AppTheme.textTertiary.withValues(alpha: 0.3),
@@ -985,7 +988,7 @@ class _GenreBreakdown extends ConsumerWidget {
                           ),
                         ),
                         Text(
-                          '${genre.count} shows (${genre.percentage}%)',
+                          '${genre.count} ${genre.count == 1 ? 'show' : 'shows'} (${genre.percentage}%)',
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppTheme.textTertiary,
@@ -1578,7 +1581,7 @@ class ProfileCheckinCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          rating.toStringAsFixed(2),
+                          rating.toStringAsFixed(rating % 0.5 == 0 ? 1 : 2),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,

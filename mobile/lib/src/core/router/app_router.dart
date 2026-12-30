@@ -59,6 +59,16 @@ class _AuthStateNotifier extends ChangeNotifier {
   final Ref _ref;
 }
 
+/// Pages that are meant to have nothing under them.
+const _standAlonePages = [
+  '/splash',
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/onboarding',
+];
+
 @riverpod
 GoRouter goRouter(Ref ref) {
   // Use ref.listen via refreshListenable instead of ref.watch to avoid
@@ -80,7 +90,30 @@ GoRouter goRouter(Ref ref) {
         }
       });
 
+  // Where a link or a tapped notification wanted to go before the session was
+  // ready. Splash and login stand in the way, so go there once they are done.
+  String? pendingLocation;
+  var hasBeenSignedIn = false;
+
+  // A link or a tapped notification opens a page with nothing under it: no
+  // back button, and no way out on an iPhone. Put the feed under such a page.
+  void keepFeedUnderneath() {
+    final matches = router.routerDelegate.currentConfiguration;
+    if (matches.matches.length != 1 ||
+        matches.matches.first is ShellRouteMatch ||
+        _standAlonePages.any(matches.uri.path.startsWith)) {
+      return;
+    }
+    final location = matches.uri.toString();
+    final extra = matches.extra;
+    scheduleMicrotask(() {
+      router.go('/feed');
+      unawaited(router.push(location, extra: extra));
+    });
+  }
+
   ref.onDispose(() {
+    router.routerDelegate.removeListener(keepFeedUnderneath);
     notifier.dispose();
     unawaited(notificationTapSubscription.cancel());
   });
@@ -106,6 +139,19 @@ GoRouter goRouter(Ref ref) {
       final isOnOnboardingPage = state.matchedLocation.startsWith(
         '/onboarding',
       );
+
+      if (isAuthenticated) {
+        hasBeenSignedIn = true;
+      } else if (!hasBeenSignedIn &&
+          !_standAlonePages.any(state.matchedLocation.startsWith)) {
+        // Not after a sign-out: the next person starts at their own feed.
+        pendingLocation = state.uri.toString();
+      }
+      String takePendingLocation() {
+        final location = pendingLocation ?? '/feed';
+        pendingLocation = null;
+        return location;
+      }
 
       // Don't redirect if on auth pages during loading or error state
       // This allows the auth screens to show their own loading/error UI
@@ -136,11 +182,11 @@ GoRouter goRouter(Ref ref) {
       }
 
       if (isAuthenticated && (isOnAuthPage || isOnOnboardingPage)) {
-        return '/feed';
+        return takePendingLocation();
       }
 
       if (state.matchedLocation == '/splash') {
-        return isAuthenticated ? '/feed' : '/login';
+        return isAuthenticated ? takePendingLocation() : '/login';
       }
 
       if (isAuthenticated &&
@@ -874,5 +920,6 @@ GoRouter goRouter(Ref ref) {
     ],
   );
 
+  router.routerDelegate.addListener(keepFeedUnderneath);
   return router;
 }

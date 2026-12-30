@@ -34,7 +34,7 @@ class RsvpRepository {
   Failure _mapErrorToFailure(Object e) {
     if (e is Failure) return e;
     if (e is DioException) return DioClient.handleDioError(e);
-    return ServerFailure('Unexpected error: $e');
+    return unexpectedFailure(e);
   }
 
   /// Toggle RSVP for an event (creates or deletes).

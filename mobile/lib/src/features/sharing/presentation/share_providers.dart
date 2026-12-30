@@ -18,10 +18,7 @@ ShareRepository shareRepository(Ref ref) {
 Future<ShareCardUrls> checkinCard(Ref ref, String checkinId) async {
   final repo = ref.watch(shareRepositoryProvider);
   final result = await repo.generateCheckinCard(checkinId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (urls) => urls,
-  );
+  return result.fold((failure) => throw failure, (urls) => urls);
 }
 
 /// Generates badge share card images on demand.
@@ -30,8 +27,5 @@ Future<ShareCardUrls> checkinCard(Ref ref, String checkinId) async {
 Future<ShareCardUrls> badgeCard(Ref ref, String badgeAwardId) async {
   final repo = ref.watch(shareRepositoryProvider);
   final result = await repo.generateBadgeCard(badgeAwardId);
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (urls) => urls,
-  );
+  return result.fold((failure) => throw failure, (urls) => urls);
 }

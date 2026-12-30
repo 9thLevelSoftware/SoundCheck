@@ -9,20 +9,14 @@ part 'badge_providers.g.dart';
 Future<List<BadgeProgress>> badgeProgress(Ref ref) async {
   final repo = ref.watch(badgeRepositoryProvider);
   final result = await repo.getMyProgress();
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (data) => data,
-  );
+  return result.fold((failure) => throw failure, (data) => data);
 }
 
 @riverpod
 Future<List<BadgeRarity>> badgeRarity(Ref ref) async {
   final repo = ref.watch(badgeRepositoryProvider);
   final result = await repo.getRarity();
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (data) => data,
-  );
+  return result.fold((failure) => throw failure, (data) => data);
 }
 
 /// User's earned badges (UserBadge records with award IDs).
@@ -31,10 +25,7 @@ Future<List<BadgeRarity>> badgeRarity(Ref ref) async {
 Future<List<UserBadge>> myBadges(Ref ref) async {
   final repo = ref.watch(badgeRepositoryProvider);
   final result = await repo.getMyBadges();
-  return result.fold(
-    (failure) => throw Exception(failure.message),
-    (data) => data,
-  );
+  return result.fold((failure) => throw failure, (data) => data);
 }
 
 /// Combined provider that groups badge progress by category

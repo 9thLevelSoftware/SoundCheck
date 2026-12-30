@@ -54,7 +54,6 @@ extension VenueSortByExtension on VenueSortBy {
 sealed class VenueFiltersState with _$VenueFiltersState {
   const factory VenueFiltersState({
     @Default([]) List<VenueType> venueTypes,
-    @Default([]) List<String> cities,
     int? minCapacity,
     int? maxCapacity,
     double? minRating,
@@ -67,7 +66,6 @@ sealed class VenueFiltersState with _$VenueFiltersState {
   int get activeFilterCount {
     int count = 0;
     if (venueTypes.isNotEmpty) count++;
-    if (cities.isNotEmpty) count++;
     if (minCapacity != null || maxCapacity != null) count++;
     if (minRating != null) count++;
     return count;
@@ -76,7 +74,6 @@ sealed class VenueFiltersState with _$VenueFiltersState {
   /// Check if any filters are active
   bool get hasActiveFilters {
     return venueTypes.isNotEmpty ||
-        cities.isNotEmpty ||
         minCapacity != null ||
         maxCapacity != null ||
         minRating != null;
@@ -85,29 +82,5 @@ sealed class VenueFiltersState with _$VenueFiltersState {
   /// Clear all filters
   VenueFiltersState clearAll() {
     return const VenueFiltersState();
-  }
-
-  /// Convert to query parameters for API
-  Map<String, dynamic> toQueryParams() {
-    final params = <String, dynamic>{};
-
-    if (venueTypes.isNotEmpty) {
-      params['venueType'] = venueTypes.map((t) => t.name).join(',');
-    }
-    if (cities.isNotEmpty) {
-      params['city'] = cities.join(',');
-    }
-    if (minCapacity != null) {
-      params['minCapacity'] = minCapacity;
-    }
-    if (maxCapacity != null) {
-      params['maxCapacity'] = maxCapacity;
-    }
-    if (minRating != null) {
-      params['minRating'] = minRating;
-    }
-    params['sort'] = sortBy.apiValue;
-
-    return params;
   }
 }

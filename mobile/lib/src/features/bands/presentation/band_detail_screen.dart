@@ -64,6 +64,8 @@ class _BandDetailScreenState extends ConsumerState<BandDetailScreen>
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      // The page brings its own bar once it has loaded.
+      appBar: bandAsync.hasValue ? null : AppBar(),
       body: BrandGradientBackground(
         heroAsset: AppTheme.discoverBackdropAsset,
         heroOpacity: 0.24,

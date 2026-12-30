@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:soundcheck_flutter/src/core/error/failures.dart';
 import 'package:soundcheck_flutter/src/core/providers/providers.dart';
 import 'package:soundcheck_flutter/src/features/auth/domain/user.dart';
+import 'package:soundcheck_flutter/src/features/checkins/presentation/providers/checkin_providers.dart';
 import 'package:soundcheck_flutter/src/features/feed/domain/feed_item.dart';
 import 'package:soundcheck_flutter/src/features/feed/domain/happening_now_group.dart';
 import 'package:soundcheck_flutter/src/features/feed/presentation/widgets/feed_card.dart';
@@ -110,7 +112,7 @@ void main() {
     testWidgets('renders complete own content and invokes toast action', (
       tester,
     ) async {
-      var toastTaps = 0;
+      final toasts = _Toasts();
       final item = _feedItem(
         userId: 'current-user',
         username: 'Jordan',
@@ -126,8 +128,9 @@ void main() {
       );
       await tester.pumpWidget(
         _feedApp(
-          FeedCard(item: item, onToast: () => toastTaps++),
+          FeedCard(item: item),
           currentUser: _currentUser,
+          toasts: toasts,
         ),
       );
       await tester.pump();
@@ -149,7 +152,9 @@ void main() {
       expect(find.byType(PopupMenuButton<String>), findsNothing);
 
       await tester.tap(find.byIcon(Icons.sports_bar));
-      expect(toastTaps, 1);
+      await tester.pumpAndSettle();
+      expect(toasts.calls, [(item.checkinId, true)]);
+      expect(find.text('No internet'), findsOneWidget);
     });
 
     testWidgets('handles sparse foreign content and routes card/comment taps', (
@@ -207,11 +212,28 @@ Widget _material(Widget child) {
   );
 }
 
-Widget _feedApp(Widget child, {required User currentUser}) {
+/// Records each tap, then fails.
+class _Toasts extends ToastCheckIn {
+  final calls = <(String, bool)>[];
+
+  @override
+  Future<bool> toggle(String checkInId, bool hasToasted) async {
+    calls.add((checkInId, hasToasted));
+    await future;
+    state = const AsyncValue.error(
+      NetworkFailure('No internet'),
+      StackTrace.empty,
+    );
+    return hasToasted;
+  }
+}
+
+Widget _feedApp(Widget child, {required User currentUser, _Toasts? toasts}) {
   return ProviderScope(
     retry: (_, _) => null,
     overrides: [
       authStateProvider.overrideWithBuild((_, _) async => currentUser),
+      if (toasts != null) toastCheckInProvider.overrideWith(() => toasts),
     ],
     child: MaterialApp(
       home: Scaffold(body: SingleChildScrollView(child: child)),

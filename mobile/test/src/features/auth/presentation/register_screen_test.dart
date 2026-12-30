@@ -176,7 +176,8 @@ void main() {
     await tester.tap(createAccount);
     await tester.pumpAndSettle();
 
-    expect(find.text(message), findsOneWidget);
+    // It would contradict the line that says the account is ready.
+    expect(find.text(message), findsNothing);
     expect(find.text('You can sign in now'), findsOneWidget);
     expect(
       find.text(

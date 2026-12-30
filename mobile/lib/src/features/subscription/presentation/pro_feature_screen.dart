@@ -354,7 +354,7 @@ class _AvailablePlans extends StatelessWidget {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              'Plans are configured in RevenueCat and will appear here when available.',
+              'Plans are not available right now. Please check back later.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppTheme.textSecondary),
             ),
