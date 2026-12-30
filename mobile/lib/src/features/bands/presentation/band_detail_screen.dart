@@ -134,7 +134,12 @@ class _BandDetailScreenState extends ConsumerState<BandDetailScreen>
             child: _ActionBar(
               bandId: widget.bandId,
               isOnWishlist: _isOnWishlist,
-              onCheckIn: () => context.push('/checkin'),
+              onCheckIn: () => context.push(
+                Uri(
+                  path: '/checkin',
+                  queryParameters: {'bandId': band.id, 'bandName': band.name},
+                ).toString(),
+              ),
               onWishlistToggle: () async {
                 final repo = ref.read(wishlistRepositoryProvider);
                 final next = !_isOnWishlist;
