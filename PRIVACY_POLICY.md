@@ -1,7 +1,7 @@
 # Privacy Policy for SoundCheck
 
 **Effective Date:** November 13, 2025
-**Last Updated:** January 6, 2026
+**Last Updated:** December 29, 2026
 
 ## Introduction
 
@@ -175,10 +175,9 @@ If you believe a child under 13 has created an account, please contact us at sup
 
 We use the following third-party services that may process your data:
 
-### Venue and Location Data
-- **Foursquare** (foursquare.com): We use Foursquare's API to find and display venue information. When you search for venues, your search query is sent to Foursquare. Foursquare's privacy policy: https://foursquare.com/legal/privacy
+### Show, Venue and Music Data
+- **Ticketmaster** (ticketmaster.com): We use Ticketmaster to find shows and venues. Your account details are never sent, but the area to search near can come from your location. Privacy policy: https://privacy.ticketmaster.com/privacy-policy
 
-### Music and Band Data
 - **setlist.fm** (setlist.fm): We use setlist.fm to display concert setlists and tour information. Band searches and setlist requests are processed by setlist.fm. Privacy policy: https://www.setlist.fm/help/privacy
 
 - **MusicBrainz** (musicbrainz.org): We use MusicBrainz for band metadata and discography information. Privacy policy: https://musicbrainz.org/doc/About/Privacy_Policy
@@ -186,13 +185,25 @@ We use the following third-party services that may process your data:
 ### Infrastructure Providers
 - **Railway** (railway.app): Our backend servers are hosted on Railway. Your data is stored on Railway's infrastructure.
 - **PostgreSQL Database**: User data is stored in a PostgreSQL database hosted by our infrastructure provider.
+- **Cloudflare** (cloudflare.com): Hosts our website and stores the photos you upload.
+- **Resend** (resend.com): Delivers the emails we send you, such as password resets.
+- **Google Firebase** (firebase.google.com): Delivers push notifications, and collects app usage statistics unless you turn them off.
+- **Sentry** (sentry.io): Receives crash and error reports. You can turn off the ones the app sends.
+- **RevenueCat** (revenuecat.com): Manages SoundCheck Pro subscriptions. Payment is handled by Apple or Google, and we never see your card details.
+- **Google Cloud Vision** (cloud.google.com/vision): Checks uploaded photos for inappropriate content.
 
 ### What Data is Shared
 | Service | Data Shared | Purpose |
 |---------|-------------|---------|
-| Foursquare | Venue search queries, location (if provided) | Finding nearby venues |
+| Ticketmaster | Area to search, show and venue queries | Finding shows and venues |
 | setlist.fm | Band names, concert queries | Displaying setlists |
 | MusicBrainz | Band names | Retrieving band metadata |
+| Cloudflare | Photos you upload | Storing and showing photos |
+| Resend | Email address, message content | Sending account emails |
+| Google Firebase | Device token, notification content, app usage | Push notifications, usage statistics |
+| Sentry | Error details, device information | Finding and fixing crashes |
+| RevenueCat | Account ID, purchase status | Managing subscriptions |
+| Google Cloud Vision | Photos you upload | Photo moderation |
 
 We do not sell your personal information to any third parties.
 
@@ -265,7 +276,7 @@ The SoundCheck mobile app does not use cookies. However, we may use:
 - **Analytics SDKs:** To collect anonymized usage statistics
 - **Crash Reporting:** To identify and fix app crashes
 
-You can control some of these through your device settings.
+You can turn off usage statistics and crash reports from the app at any time in Settings, under "Share usage and crash data". Other controls are in your device settings.
 
 ## Contact Us
 
