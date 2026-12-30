@@ -22,6 +22,7 @@ import 'package:soundcheck_flutter/src/features/events/presentation/providers/ev
 import 'package:soundcheck_flutter/src/features/feed/data/feed_repository.dart';
 import 'package:soundcheck_flutter/src/features/feed/presentation/providers/feed_providers.dart';
 import 'package:soundcheck_flutter/src/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:soundcheck_flutter/src/features/profile/presentation/checkin_history_screen.dart';
 import 'package:soundcheck_flutter/src/features/profile/presentation/providers/profile_providers.dart';
 import 'package:soundcheck_flutter/src/features/saved/presentation/saved_providers.dart';
 import 'package:soundcheck_flutter/src/features/search/data/discovery_providers.dart';
@@ -88,6 +89,7 @@ void main() {
         bandCheckInsProvider,
         venueCheckInsProvider,
         userCheckInsProvider,
+        checkinHistoryProvider,
         checkInDetailProvider,
         checkInToastsProvider,
         checkInCommentsProvider,

@@ -44,6 +44,7 @@ import '../../features/onboarding/presentation/onboarding_provider.dart';
 import '../../features/profile/data/profile_repository.dart';
 import '../../features/discover/data/discovery_repository.dart';
 import '../../features/saved/presentation/saved_providers.dart';
+import '../../features/profile/presentation/checkin_history_screen.dart';
 
 part 'providers.g.dart';
 
@@ -564,6 +565,7 @@ class AuthenticatedSessionCacheInvalidator {
     bandCheckInsProvider,
     venueCheckInsProvider,
     userCheckInsProvider,
+    checkinHistoryProvider,
     checkInDetailProvider,
     checkInToastsProvider,
     checkInCommentsProvider,

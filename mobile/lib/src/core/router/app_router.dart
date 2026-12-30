@@ -46,6 +46,7 @@ import '../../features/search/presentation/discover_users_screen.dart';
 import '../../features/search/presentation/search_screen.dart';
 import '../../shared/widgets/brand_widgets.dart';
 import '../../shared/widgets/scaffold_with_nav_bar.dart';
+import '../../features/profile/presentation/checkin_history_screen.dart';
 
 part 'app_router.g.dart';
 
@@ -518,7 +519,10 @@ GoRouter goRouter(Ref ref) {
         pageBuilder: (context, state) {
           return CustomTransitionPage(
             key: state.pageKey,
-            child: const CheckInScreen(),
+            child: CheckInScreen(
+              bandId: state.uri.queryParameters['bandId'],
+              bandName: state.uri.queryParameters['bandName'],
+            ),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
                   const begin = Offset(0.0, 1.0);
@@ -718,6 +722,13 @@ GoRouter goRouter(Ref ref) {
                 },
           );
         },
+      ),
+
+      GoRoute(
+        path: '/users/:id/checkins',
+        name: 'checkin-history',
+        builder: (_, state) =>
+            CheckinHistoryScreen(userId: state.pathParameters['id']!),
       ),
 
       GoRoute(

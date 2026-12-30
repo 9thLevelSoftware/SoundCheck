@@ -354,6 +354,11 @@ class _RecentCheckIns extends ConsumerWidget {
               checkin: checkIn,
               onTap: () => context.push('/checkins/${checkIn.id}'),
             ),
+          if (items.length > 10)
+            TextButton(
+              onPressed: () => context.push('/users/$userId/checkins'),
+              child: const Text('View all'),
+            ),
         ],
       ),
     );

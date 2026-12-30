@@ -27,7 +27,11 @@ import '../../../shared/utils/distance_formatter.dart';
 /// Flow: GPS auto-suggest nearby events -> single tap check-in -> optional rating enrichment
 /// Fallback: manual band+venue search for backward compat
 class CheckInScreen extends ConsumerStatefulWidget {
-  const CheckInScreen({super.key});
+  const CheckInScreen({super.key, this.bandId, this.bandName});
+
+  /// The band to check in to, when opened from its page.
+  final String? bandId;
+  final String? bandName;
 
   @override
   ConsumerState<CheckInScreen> createState() => _CheckInScreenState();
@@ -37,6 +41,9 @@ enum _ScreenState { events, manual }
 
 class _CheckInScreenState extends ConsumerState<CheckInScreen> {
   _ScreenState _screenState = _ScreenState.events;
+
+  /// List every show nearby, not only those of the band this page opened with.
+  bool _showAllEvents = false;
   String? _checkingInEventId;
   Position? _cachedPosition;
 
@@ -59,6 +66,11 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
   void initState() {
     super.initState();
     _cachePosition();
+    if (widget.bandId != null && widget.bandName != null) {
+      _selectedBandId = widget.bandId;
+      _selectedBandName = widget.bandName;
+      _isSearchingBand = false;
+    }
   }
 
   Future<void> _cachePosition() async {
@@ -101,8 +113,7 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
         heroOpacity: 0.54,
         child: switch (_screenState) {
           _ScreenState.events => _buildEventList(),
-          _ScreenState.manual =>
-            _isSearchingBand ? _buildBandSearch() : _buildCheckInForm(),
+          _ScreenState.manual => _buildManual(),
         },
       ),
     );
@@ -110,11 +121,25 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
 
   // ======== EVENT-FIRST FLOW ========
 
+  Widget _buildManual() =>
+      _isSearchingBand ? _buildBandSearch() : _buildCheckInForm();
+
   Widget _buildEventList() {
     final nearbyEventsAsync = ref.watch(nearbyEventsProvider);
 
     return nearbyEventsAsync.when(
-      data: (events) {
+      data: (nearby) {
+        final bandId = _showAllEvents ? null : widget.bandId;
+        final events = bandId == null
+            ? nearby
+            : [
+                for (final event in nearby)
+                  if (event.lineup?.any((slot) => slot.bandId == bandId) ??
+                      event.bandId == bandId)
+                    event,
+              ];
+        // The band has no listed show here, so only the venue is missing.
+        if (bandId != null && events.isEmpty) return _buildManual();
         if (events.isEmpty) {
           return _buildEmptyState(
             title: 'No shows near you right now',
@@ -631,6 +656,7 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
               onPressed: () {
                 setState(() {
                   _screenState = _ScreenState.events;
+                  _showAllEvents = true;
                 });
               },
               icon: const Icon(Icons.arrow_back, size: 18),
@@ -833,6 +859,7 @@ class _CheckInScreenState extends ConsumerState<CheckInScreen> {
               onPressed: () {
                 setState(() {
                   _screenState = _ScreenState.events;
+                  _showAllEvents = true;
                 });
               },
               icon: const Icon(Icons.arrow_back, size: 18),

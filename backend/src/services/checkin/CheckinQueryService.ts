@@ -576,7 +576,7 @@ export class CheckinQueryService {
         ${whereClause}
         AND (c.is_hidden IS NOT TRUE)
         ${blockFilterSQL}
-        ORDER BY c.created_at DESC
+        ORDER BY c.created_at DESC, c.id DESC
         LIMIT $${paramIndex++} OFFSET $${paramIndex++}
       `;
 

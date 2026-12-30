@@ -234,6 +234,44 @@ void main() {
       expect(find.text('manual-checkin at SoundCheck Hall'), findsOneWidget);
     });
 
+    testWidgets('from a band page, only the venue is left to choose', (
+      tester,
+    ) async {
+      final webSocket = _ScreenWebSocketService();
+      addTearDown(webSocket.dispose);
+      await tester.pumpWidget(
+        _app(
+          repository: _ScreenCheckInRepository(),
+          webSocket: webSocket,
+          nearbyEvents: [_nearbyEvent],
+          location: '/checkin?bandId=band-9&bandName=Other%20Band',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Other Band'), findsOneWidget);
+      expect(find.text('Where are you?'), findsOneWidget);
+      expect(find.text('Summer Sound'), findsNothing);
+
+      await tester.tap(find.text('Back to nearby events'));
+      await tester.pumpAndSettle();
+      expect(find.text('Summer Sound'), findsOneWidget);
+    });
+
+    testWidgets('from a band page, its show nearby is offered', (tester) async {
+      final webSocket = _ScreenWebSocketService();
+      addTearDown(webSocket.dispose);
+      await tester.pumpWidget(
+        _app(
+          repository: _ScreenCheckInRepository(),
+          webSocket: webSocket,
+          nearbyEvents: [_nearbyEvent],
+          location: '/checkin?bandId=band-1&bandName=The%20Headliners',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Summer Sound'), findsOneWidget);
+    });
+
     testWidgets('a band and a venue that search does not know can be added', (
       tester,
     ) async {
@@ -337,11 +375,18 @@ Widget _app({
   required List<NearbyEvent> nearbyEvents,
   Failure? nearbyError,
   List<Band> bands = const [_band],
+  String location = '/checkin',
 }) {
   final router = GoRouter(
-    initialLocation: '/checkin',
+    initialLocation: location,
     routes: [
-      GoRoute(path: '/checkin', builder: (_, _) => const CheckInScreen()),
+      GoRoute(
+        path: '/checkin',
+        builder: (_, state) => CheckInScreen(
+          bandId: state.uri.queryParameters['bandId'],
+          bandName: state.uri.queryParameters['bandName'],
+        ),
+      ),
       GoRoute(
         path: '/celebration',
         builder: (_, state) {

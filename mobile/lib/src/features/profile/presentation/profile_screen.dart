@@ -276,7 +276,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           trailing: 'View All',
                           onTrailingTap: () {
                             HapticFeedbackUtil.selectionClick();
-                            context.go('/feed');
+                            context.push('/users/${user.id}/checkins');
                           },
                         ),
                       ),

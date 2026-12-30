@@ -13,11 +13,11 @@ import '../../reporting/presentation/widgets/report_bottom_sheet.dart';
 import '../domain/checkin.dart';
 import '../../events/presentation/event_detail_screen.dart'
     show eventDetailProvider;
-import '../../feed/presentation/providers/feed_providers.dart';
 import '../domain/checkin_comment.dart';
 import '../domain/nearby_event.dart';
 import 'checkin_extras.dart';
 import 'providers/checkin_providers.dart';
+import 'providers/checkin_refresh.dart';
 
 /// CheckInDetailScreen - Shows full details of a single check-in
 /// Displays user info, event details, ratings, notes, vibes, photos, and comments
@@ -248,10 +248,7 @@ class _CheckInDetailScreenState extends ConsumerState<CheckInDetailScreen> {
         ),
       ),
       (_) {
-        ref.invalidate(globalFeedProvider);
-        ref.invalidate(friendsFeedProvider);
-        ref.invalidate(userCheckInsProvider(checkIn.userId));
-        ref.invalidate(nearbyEventsProvider);
+        refreshCheckins(ref.invalidate, ref.read(authStateProvider.notifier));
         // Opened from a link there is nothing underneath to go back to
         context.canPop() ? context.pop() : context.go('/feed');
       },

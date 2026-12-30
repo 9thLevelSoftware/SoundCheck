@@ -13,6 +13,7 @@ import '../../domain/nearby_event.dart';
 import '../../domain/vibe_tag.dart';
 import '../../domain/toast.dart';
 import '../../domain/checkin_comment.dart';
+import 'checkin_refresh.dart';
 
 part 'checkin_providers.g.dart';
 
@@ -328,10 +329,7 @@ class CreateEventCheckIn extends _$CreateEventCheckIn {
         (checkIn) => checkIn,
       );
 
-      // Invalidate feed and nearby events to refresh
-      ref.invalidate(globalFeedProvider);
-      ref.invalidate(friendsFeedProvider);
-      ref.invalidate(nearbyEventsProvider);
+      refreshCheckins(ref.invalidate, ref.read(authStateProvider.notifier));
 
       state = const AsyncValue.data(null);
       return checkIn;
@@ -377,10 +375,7 @@ class CreateManualCheckIn extends _$CreateManualCheckIn {
         (checkIn) => checkIn,
       );
 
-      // Invalidate feed and nearby events to refresh
-      ref.invalidate(globalFeedProvider);
-      ref.invalidate(friendsFeedProvider);
-      ref.invalidate(nearbyEventsProvider);
+      refreshCheckins(ref.invalidate, ref.read(authStateProvider.notifier));
 
       state = const AsyncValue.data(null);
       return checkIn;
@@ -419,6 +414,7 @@ class SubmitRatings extends _$SubmitRatings {
 
       // Invalidate check-in detail to refresh with new ratings
       ref.invalidate(checkInDetailProvider(checkinId));
+      refreshCheckins(ref.invalidate, ref.read(authStateProvider.notifier));
 
       state = const AsyncValue.data(null);
       return checkIn;
