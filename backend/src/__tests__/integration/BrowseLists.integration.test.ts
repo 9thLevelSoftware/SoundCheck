@@ -3,6 +3,7 @@
  */
 import Database from '../../config/database';
 import { BandService } from '../../services/BandService';
+import { EventService } from '../../services/EventService';
 import { VenueService } from '../../services/VenueService';
 
 const describeIntegration = process.env.RUN_INTEGRATION_TESTS === 'true' ? describe : describe.skip;
@@ -77,5 +78,38 @@ describeIntegration('browse lists', () => {
 
     const sized = await venues.searchVenues({ q: tag, minCapacity: 500, maxCapacity: 5000 });
     expect(names(sized.venues)).toEqual(['Hall']);
+  });
+
+  it('lists the shows someone is going to, without past or cancelled ones', async () => {
+    const user = await db.query(
+      `INSERT INTO users (username, email, password_hash) VALUES ($1, $2, 'x') RETURNING id`,
+      [tag, `${tag}@example.com`]
+    );
+    const userId = user.rows[0].id;
+    try {
+      for (const [name, days, cancelled] of [
+        ['later', 9, false],
+        ['sooner', 3, false],
+        ['past', -5, false],
+        ['cancelled', 4, true],
+      ]) {
+        await db.query(
+          `WITH event AS (
+             INSERT INTO events (venue_id, event_date, event_name, is_cancelled)
+             SELECT id, CURRENT_DATE + $1::int, $2, $3 FROM venues WHERE name = $4
+             RETURNING id
+           )
+           INSERT INTO event_rsvps (user_id, event_id) SELECT $5, id FROM event`,
+          [days, name, cancelled, `${tag} Bar`, userId]
+        );
+      }
+      const events = new EventService();
+      const all = await events.getAttending(userId, 1, 20);
+      expect(all.map((event) => event.eventName)).toEqual(['sooner', 'later']);
+      const second = await events.getAttending(userId, 2, 1);
+      expect(second.map((event) => event.eventName)).toEqual(['later']);
+    } finally {
+      await db.query('DELETE FROM users WHERE id = $1', [userId]);
+    }
   });
 });

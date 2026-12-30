@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/trending_repository.dart';
 import 'providers/trending_providers.dart';
+import '../../../shared/utils/distance_formatter.dart';
 
 /// Trending Shows Near You section for the Discover screen.
 /// Displays a horizontal scrollable list of trending event cards
@@ -161,9 +162,7 @@ class _TrendingCard extends StatelessWidget {
     } catch (_) {}
 
     // Format distance
-    final distanceText = event.distanceKm < 1
-        ? '< 1 km'
-        : '${event.distanceKm.round()} km away';
+    final distanceText = '${formatDistance(event.distanceKm)} away';
 
     return GestureDetector(
       onTap: onTap,

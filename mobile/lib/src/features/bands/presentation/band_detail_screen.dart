@@ -10,6 +10,7 @@ import '../../../shared/widgets/brand_widgets.dart';
 import '../../checkins/domain/checkin.dart';
 import '../domain/band.dart';
 import 'providers/band_providers.dart';
+import '../../saved/presentation/saved_providers.dart';
 
 final bandDetailProvider = FutureProvider.autoDispose.family<Band, String>((
   ref,
@@ -152,6 +153,7 @@ class _BandDetailScreenState extends ConsumerState<BandDetailScreen>
                   },
                   (_) {
                     setState(() => _isOnWishlist = next);
+                    ref.invalidate(myWishlistProvider);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
@@ -772,62 +774,64 @@ class _DescriptionSection extends StatefulWidget {
 }
 
 class _DescriptionSectionState extends State<_DescriptionSection> {
+  static const _collapsedLines = 3;
+
   bool _isExpanded = false;
 
   @override
   Widget build(BuildContext context) {
+    const style = TextStyle(
+      color: AppTheme.textSecondary,
+      fontSize: 14,
+      height: 1.5,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GestureDetector(
-            onTap: () => setState(() => _isExpanded = !_isExpanded),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final painter = TextPainter(
+              text: TextSpan(
+                text: widget.description,
+                style: DefaultTextStyle.of(context).style.merge(style),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.description,
-                    maxLines: _isExpanded ? null : 3,
-                    overflow: _isExpanded ? null : TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 14,
-                      height: 1.5,
+              maxLines: _collapsedLines,
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+            )..layout(maxWidth: constraints.maxWidth);
+            final isLong = painter.didExceedMaxLines;
+            painter.dispose();
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.description,
+                  maxLines: _isExpanded ? null : _collapsedLines,
+                  overflow: _isExpanded ? null : TextOverflow.ellipsis,
+                  style: style,
+                ),
+                if (isLong)
+                  Center(
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                      ),
+                      onPressed: () =>
+                          setState(() => _isExpanded = !_isExpanded),
+                      child: Text(_isExpanded ? 'Show less' : 'Show more'),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        _isExpanded ? 'Show less' : 'Show more',
-                        style: const TextStyle(
-                          color: AppTheme.voltLime,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
-                      Icon(
-                        _isExpanded
-                            ? Icons.keyboard_arrow_up
-                            : Icons.keyboard_arrow_down,
-                        color: AppTheme.voltLime,
-                        size: 20,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }

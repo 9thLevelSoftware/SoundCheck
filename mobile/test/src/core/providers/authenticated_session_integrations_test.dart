@@ -23,6 +23,7 @@ import 'package:soundcheck_flutter/src/features/feed/data/feed_repository.dart';
 import 'package:soundcheck_flutter/src/features/feed/presentation/providers/feed_providers.dart';
 import 'package:soundcheck_flutter/src/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:soundcheck_flutter/src/features/profile/presentation/providers/profile_providers.dart';
+import 'package:soundcheck_flutter/src/features/saved/presentation/saved_providers.dart';
 import 'package:soundcheck_flutter/src/features/search/data/discovery_providers.dart';
 import 'package:soundcheck_flutter/src/features/search/data/search_providers.dart';
 import 'package:soundcheck_flutter/src/features/sharing/presentation/share_providers.dart';
@@ -66,6 +67,8 @@ void main() {
         revenueCatCustomerInfoProvider,
         serverSubscriptionStatusProvider,
         userRsvpsProvider,
+        myShowsProvider,
+        myWishlistProvider,
         friendsGoingProvider,
         userSuggestionsProvider,
         discoverBandSearchProvider,

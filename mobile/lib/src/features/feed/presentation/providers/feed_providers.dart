@@ -44,25 +44,33 @@ class GlobalFeedNotifier extends _$GlobalFeedNotifier {
     _nextCursor = null;
     _hasMore = true;
     _items = [];
-    return _fetchPage();
+    return _append(await _load());
   }
 
-  Future<List<FeedItem>> _fetchPage() async {
+  Future<FeedPage> _load() async {
     final repo = ref.read(feedRepositoryProvider);
     final result = await repo.getGlobalFeed(cursor: _nextCursor);
-    return result.fold((failure) => throw failure, (page) {
-      _nextCursor = page.nextCursor;
-      _hasMore = page.hasMore;
-      _items = [..._items, ...page.items];
-      return _items;
-    });
+    return result.fold((failure) => throw failure, (page) => page);
+  }
+
+  List<FeedItem> _append(FeedPage page) {
+    _nextCursor = page.nextCursor;
+    _hasMore = page.hasMore;
+    _items = [..._items, ...page.items];
+    return _items;
   }
 
   Future<void> loadMore() async {
     if (!_hasMore || _isLoadingMore) return;
     _isLoadingMore = true;
     try {
-      state = await AsyncValue.guard(() async => await _fetchPage());
+      final cursor = _nextCursor;
+      final page = await _load();
+      // Leave a list alone that was reloaded in the meantime.
+      if (!ref.mounted || cursor != _nextCursor) return;
+      state = AsyncValue.data(_append(page));
+    } catch (_) {
+      // Keep what is shown; reaching the end again tries again.
     } finally {
       _isLoadingMore = false;
     }
@@ -89,25 +97,33 @@ class FriendsFeedNotifier extends _$FriendsFeedNotifier {
     _nextCursor = null;
     _hasMore = true;
     _items = [];
-    return _fetchPage();
+    return _append(await _load());
   }
 
-  Future<List<FeedItem>> _fetchPage() async {
+  Future<FeedPage> _load() async {
     final repo = ref.read(feedRepositoryProvider);
     final result = await repo.getFriendsFeed(cursor: _nextCursor);
-    return result.fold((failure) => throw failure, (page) {
-      _nextCursor = page.nextCursor;
-      _hasMore = page.hasMore;
-      _items = [..._items, ...page.items];
-      return _items;
-    });
+    return result.fold((failure) => throw failure, (page) => page);
+  }
+
+  List<FeedItem> _append(FeedPage page) {
+    _nextCursor = page.nextCursor;
+    _hasMore = page.hasMore;
+    _items = [..._items, ...page.items];
+    return _items;
   }
 
   Future<void> loadMore() async {
     if (!_hasMore || _isLoadingMore) return;
     _isLoadingMore = true;
     try {
-      state = await AsyncValue.guard(() async => await _fetchPage());
+      final cursor = _nextCursor;
+      final page = await _load();
+      // Leave a list alone that was reloaded in the meantime.
+      if (!ref.mounted || cursor != _nextCursor) return;
+      state = AsyncValue.data(_append(page));
+    } catch (_) {
+      // Keep what is shown; reaching the end again tries again.
     } finally {
       _isLoadingMore = false;
     }
@@ -139,18 +155,20 @@ class EventFeedNotifier extends _$EventFeedNotifier {
     _nextCursor = null;
     _hasMore = true;
     _items = [];
-    return _fetchPage(eventId);
+    return _append(await _load(eventId));
   }
 
-  Future<List<FeedItem>> _fetchPage(String eventId) async {
+  Future<FeedPage> _load(String eventId) async {
     final repo = ref.read(feedRepositoryProvider);
     final result = await repo.getEventFeed(eventId, cursor: _nextCursor);
-    return result.fold((failure) => throw failure, (page) {
-      _nextCursor = page.nextCursor;
-      _hasMore = page.hasMore;
-      _items = [..._items, ...page.items];
-      return _items;
-    });
+    return result.fold((failure) => throw failure, (page) => page);
+  }
+
+  List<FeedItem> _append(FeedPage page) {
+    _nextCursor = page.nextCursor;
+    _hasMore = page.hasMore;
+    _items = [..._items, ...page.items];
+    return _items;
   }
 
   Future<void> loadMore() async {
@@ -158,7 +176,13 @@ class EventFeedNotifier extends _$EventFeedNotifier {
     final eventId = this.eventId;
     _isLoadingMore = true;
     try {
-      state = await AsyncValue.guard(() async => await _fetchPage(eventId));
+      final cursor = _nextCursor;
+      final page = await _load(eventId);
+      // Leave a list alone that was reloaded in the meantime.
+      if (!ref.mounted || cursor != _nextCursor) return;
+      state = AsyncValue.data(_append(page));
+    } catch (_) {
+      // Keep what is shown; reaching the end again tries again.
     } finally {
       _isLoadingMore = false;
     }

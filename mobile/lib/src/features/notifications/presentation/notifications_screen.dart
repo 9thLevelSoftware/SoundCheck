@@ -410,7 +410,7 @@ class _NotificationItem extends StatelessWidget {
       case 'badge_earned':
         final badgeName = notification.badge?.name ?? 'a badge';
         title = 'You earned $badgeName!';
-        subtitle = notification.badge?.name;
+        subtitle = notification.message;
         break;
       case 'friend_checkin':
         final username = notification.fromUser?.username ?? 'A friend';
